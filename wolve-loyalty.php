@@ -4,8 +4,8 @@
  * Description:       A loyalty program plugin for WordPress.
  * Author:            Wolve IT
  * Author URI:        https://wolve.ai
- * Tested up to:      6.6
- * Version:           1.0.0
+ * Tested up to:      6.7.2
+ * Version:           1.0.2
  * Text Domain:       wolve-loyalty
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -124,6 +124,7 @@ class Wolveloyalty
             'coupons' => $coupons,
             'bonusUsed' => $cashpoints_used,
             'total' => $order->get_total(),
+            'pos' => 'woocommerce'
         ];
         $platform_api = new Wolve_Loyalty_PlatformAPI();
         $platform_api->send_receipt($data);

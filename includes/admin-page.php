@@ -75,8 +75,14 @@ function wolve_loyalty_settings_page()
         <?php
                 settings_fields('wolve_loyalty_options');
                 do_settings_sections('wolve-loyalty');
-                submit_button();
                 ?>
+        <div style="margin-top: 20px;">
+            <?php submit_button(); ?>
+            <div style="margin: 10px 0;">
+                <h3 style="margin: 0;">Are you missing credentials?</h3>
+            </div>
+            <a href="https://www.wolve.ai/contact" target="_blank" class="button button-secondary">Get API Key</a>
+        </div>
     </form>
     <?php
         } elseif ($tab === 'connect-and-activate') {
