@@ -16,19 +16,19 @@ function wolve_loyalty_display_benefits()
 
     // Check if data is retrieved
     if (empty($wolve_loyalty_benefits)) {
-        echo '<p>No benefits available at this time.</p>';
+        echo '<p>' . esc_html__( 'No benefits available at this time.', 'wolve-loyalty' ) . '</p>';
         return;
     }
 
     ob_start(); ?>
 
 <div class="wolve-loyalty-benefits-container">
-    <h3>Dine fordeler</h3>
+    <h3><?php esc_html_e( 'Your benefits', 'wolve-loyalty' ); ?></h3>
     <label class="wolve-loyalty-benefit-item">
         <input type="radio" name="wolve_loyalty_benefit" value="0" data-wolve-loyalty-type="none"
             class="wolve-loyalty-benefit-use" checked>
         <div class="wolve-loyalty-benefit-details">
-            <span class="wolve-loyalty-benefit-title">Ikke bruk fordeler</span>
+            <span class="wolve-loyalty-benefit-title"><?php esc_html_e( 'Dont use benefits', 'wolve-loyalty' ); ?></span>
         </div>
     </label>
     <?php foreach ($wolve_loyalty_benefits['cashpoints'] as $index => $cashpoint): ?>
@@ -37,35 +37,57 @@ function wolve_loyalty_display_benefits()
             data-wolve-loyalty-type="cashpoints" class="wolve-loyalty-benefit-use"
             data-wolve-loyalty-value="<?php echo esc_attr($cashpoint['points']); ?>">
         <div class="wolve-loyalty-benefit-details">
-            <span class="wolve-loyalty-benefit-title"><?php echo esc_html($cashpoint['title']); ?></span>
-            <span><?php echo esc_html($cashpoint['points']); ?> Bonuspoeng</span>
+            <span class="wolve-loyalty-benefit-title">Bonus</span>
+            <span class="notranslate" translate="no"><?php echo esc_html( $cashpoint['points'] . ' ' . $cashpoint['title'] ); ?></span>
         </div>
     </label>
     <?php endforeach; ?>
 
-    <?php foreach ($wolve_loyalty_benefits['coupons'] as $index => $coupon): ?>
-    <?php
-    $wolve_loyalty_benefit_id = $coupon['id'];
-    $wolve_loyalty_external_id = $coupon['externalId'];
+    <?php foreach ( $wolve_loyalty_benefits['coupons'] as $index => $coupon ) : ?>
+        <?php
+        $wolve_loyalty_benefit_id = $coupon['id'];
+        // Some API payloads use externalId, others couponId – fall back gracefully.
+        $wolve_loyalty_external_id = isset( $coupon['externalId'] ) ? $coupon['externalId'] : ( $coupon['couponId'] ?? '' );
 
-    $wolve_loyalty_wccoupon = new WC_Coupon($wolve_loyalty_external_id);
-    $wolve_loyalty_coupon_code = '';
-    if ($wolve_loyalty_wccoupon->get_id()) {
-        $wolve_loyalty_coupon_code = $wolve_loyalty_wccoupon->get_code();
-    }
-    ?>
-    <label class="wolve-loyalty-benefit-item <?php echo $coupon['status'] === 'EXPIRED' ? 'wolve-loyalty-expired' : ''; ?>">
-        <input type="radio" name="wolve_loyalty_benefit" value="<?php echo esc_attr($coupon['externalId']); ?>"
-            data-wolve-loyalty-type="coupon" data-wolve-loyalty-value="<?php echo esc_attr($coupon['amount']); ?>"
-            data-wolve-loyalty-coupon-code="<?php echo esc_attr($wolve_loyalty_coupon_code); ?>"
-            data-wolve-loyalty-benefit-id="<?php echo esc_attr($wolve_loyalty_benefit_id); ?>"
-            class="wolve-loyalty-benefit-use">
-        <div class="wolve-loyalty-benefit-details">
-            <span class="wolve-loyalty-benefit-title">Kupong: <?php echo esc_html($wolve_loyalty_coupon_code); ?></span>
-            <span><?php echo esc_html($coupon['amount']); ?> kr</span>
-        </div>
-    </label>
+        $wolve_loyalty_wccoupon   = new WC_Coupon( $wolve_loyalty_external_id );
+        $wolve_loyalty_coupon_code = '';
+        if ( $wolve_loyalty_wccoupon->get_id() ) {
+            $wolve_loyalty_coupon_code = $wolve_loyalty_wccoupon->get_code();
+        }
+
+        // Decide how to display the amount
+        $amount_display = $coupon['discountType'] === 'PERCENTAGE'
+            ? $coupon['amount'] . '%'
+            : $coupon['amount'] . ' kr';
+        ?>
+        <label class="wolve-loyalty-benefit-item <?php echo $coupon['status'] === 'EXPIRED' ? 'wolve-loyalty-expired' : ''; ?>">
+            <input type="radio" name="wolve_loyalty_benefit" value="<?php echo esc_attr( $wolve_loyalty_external_id ); ?>"
+                data-wolve-loyalty-type="coupon"
+                data-wolve-loyalty-value="<?php echo esc_attr( $coupon['amount'] ); ?>"
+                data-wolve-loyalty-coupon-code="<?php echo esc_attr( $wolve_loyalty_coupon_code ); ?>"
+                data-wolve-loyalty-benefit-id="<?php echo esc_attr( $wolve_loyalty_benefit_id ); ?>"
+                class="wolve-loyalty-benefit-use">
+            <div class="wolve-loyalty-benefit-details">
+                <span class="wolve-loyalty-benefit-title"><?php echo esc_html( $coupon['title'] ); ?></span>
+                <span class="notranslate" translate="no"><?php echo esc_html( $amount_display ); ?></span>
+            </div>
+        </label>
     <?php endforeach; ?>
+
+    <?php // ---------------- Tier information ----------------
+    if ( ! empty( $wolve_loyalty_benefits['tier'] ) ) :
+        $tier = $wolve_loyalty_benefits['tier'];
+        $points_current = isset( $tier['points'] ) ? intval( $tier['points'] ) : 0;
+        $points_to_next = isset( $tier['pointsUntilNextTier'] ) ? intval( $tier['pointsUntilNextTier'] ) : 0;
+        ?>
+        <label class="wolve-loyalty-benefit-item wolve-loyalty-tier-item" style="cursor:default;">
+            <div class="wolve-loyalty-benefit-details">
+                <span class="wolve-loyalty-benefit-title"><?php echo esc_html( $tier['title'] ); ?></span>
+                <span class="notranslate" translate="no"><?php printf( 'Progress: %d / %d', $points_current, ( $points_current + $points_to_next ) ); ?></span>
+                <small class="wolve-loyalty-tier-next"><?php printf( 'Next tier: %s', esc_html( $tier['currentTierName'] ) ); ?></small>
+            </div>
+        </label>
+    <?php endif; ?>
 </div>
 <?php
         return ob_get_clean();
@@ -230,7 +252,7 @@ function wolve_loyalty_add_benefit_discount($cart)
     $discount = WC()->session->get('wolve_loyalty_benefit_discount', 0);
 
     if ($discount != 0) {
-        $cart->add_fee(__('Bonusprogram', 'woocommerce'), $discount);
+        $cart->add_fee( __( 'Bonusprogram', 'wolve-loyalty' ), $discount );
     }
 }
 
@@ -255,21 +277,49 @@ function wolve_loyalty_store_benefit_discount_in_order($order, $data)
     }
 }
 
+// Ensure the discount actually appears as an order fee even if cart fee was
+// stripped by another plugin during checkout processing.
+add_action( 'woocommerce_checkout_create_order', 'wolve_loyalty_copy_benefit_fee_to_order', 30, 2 );
+function wolve_loyalty_copy_benefit_fee_to_order( $order, $data ) {
+    $discount = WC()->session->get( 'wolve_loyalty_benefit_discount', 0 );
+    if ( $discount != 0 ) {
+        // Remove any pre-existing fee line with the same name to avoid dupes.
+        foreach ( $order->get_items( 'fee' ) as $item_id => $fee_item ) {
+            if ( $fee_item->get_name() === __( 'Bonusprogram', 'wolve-loyalty' ) ) {
+                $order->remove_item( $item_id );
+            }
+        }
+
+        $item = new WC_Order_Item_Fee();
+        $item->set_name( __( 'Bonusprogram', 'wolve-loyalty' ) );
+        $item->set_amount( $discount ); // negative value.
+        $item->set_total( $discount );
+        $order->add_item( $item );
+    }
+}
+
 add_action('woocommerce_before_calculate_totals', 'wolve_loyalty_clear_benefit_discount_on_refresh');
 
-function wolve_loyalty_clear_benefit_discount_on_refresh($cart)
-{
-    // Check if it's a page load (like a refresh) and not an AJAX request
-    if (!is_admin() && !defined('DOING_AJAX')) {
-        // Clear the benefit discount and bonus used from the session
-        WC()->session->__unset('wolve_loyalty_benefit_discount');
-        WC()->session->__unset('wolve_loyalty_benefit_used');
+function wolve_loyalty_clear_benefit_discount_on_refresh( $cart ) {
 
-        // Optionally log the action for debugging
-        error_log('Page refreshed or loaded. Cleared wolve_loyalty_benefit_discount and wolve_loyalty_benefit_used from session.');
+    /*
+     * Avoid clearing the discount while the customer is interacting with the
+     * cart / checkout or immediately after completing the order.  Only wipe
+     * the temporary session keys on other front-end page loads.
+     */
+
+    if ( is_admin() || defined( 'DOING_AJAX' ) ) {
+        return; // Backend and AJAX must keep session intact.
     }
 
+    if ( is_cart() || is_checkout() || is_order_received_page() ) {
+        return; // Keep discount visible until the order is finished.
+    }
 
+    WC()->session->__unset( 'wolve_loyalty_benefit_discount' );
+    WC()->session->__unset( 'wolve_loyalty_benefit_used' );
+
+    error_log( 'Wolve Loyalty: cleared benefit_discount outside cart/checkout.' );
 }
 
 function enqueue_wolve_loyalty_scripts()
