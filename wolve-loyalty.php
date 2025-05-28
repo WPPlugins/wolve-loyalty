@@ -4,8 +4,8 @@
  * Description:       A loyalty program plugin for WordPress.
  * Author:            Wolve IT
  * Author URI:        https://wolve.ai
- * Tested up to:      6.7.2
- * Version:           1.0.2
+ * Tested up to:      6.8.1
+ * Version:           1.0.3
  * Text Domain:       wolve-loyalty
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -21,6 +21,7 @@ require_once plugin_dir_path(__FILE__) . 'includes/member/member.php';
 require_once plugin_dir_path(__FILE__) . 'includes/receipt/receipt.php';
 require_once plugin_dir_path(__FILE__) . 'includes/platform-api.php';
 require_once plugin_dir_path(__FILE__) . 'includes/benefits/benefits_display.php';
+
 
 class Wolveloyalty
 {
@@ -80,16 +81,8 @@ class Wolveloyalty
             $phone_number = $order->get_shipping_phone();
         }
 
-        // Ensure phone number has country code +47 and has 8 characters
-        if (!empty($phone_number) && !preg_match('/^(\\+47|0047)/', $phone_number)) {
-            $cleaned_phone_number = ltrim($phone_number, '0');
-            if (strlen($cleaned_phone_number) == 8) {
-                $phone_number = '+47' . $cleaned_phone_number;
-            } else {
-                error_log('Phone number does not have 8 characters.');
-                $phone_number = "";
-            }
-        }
+        // Normalise the phone number for worldwide support
+        $phone_number = wolve_loyalty_normalize_phone_number($phone_number);
 
         if (!$phone_number) {
             error_log('Phone number is missing.');
@@ -269,16 +262,51 @@ function wolve_loyalty_wooc_extra_register_fields()
             // Assign sanitized input to variable without escaping
             $billing_phone_value = $sanitized_phone;
         }
+
+        // Initialize country code variable
+        $country_code_value = '';
+        if (isset($_POST['phone_country_code']) && !empty($_POST['phone_country_code'])) {
+            $country_code_value = sanitize_text_field(wp_unslash($_POST['phone_country_code']));
+        }
+
+        // Initialize phone number variable
+        $phone_number_value = '';
+        if (isset($_POST['phone_number']) && !empty($_POST['phone_number'])) {
+            $phone_number_value = sanitize_text_field(wp_unslash($_POST['phone_number']));
+        }
         ?>
-<!-- Phone Number Field -->
-<p class="form-row form-row-wide">
-    <label for="reg_billing_phone">
-        <?php echo esc_html__('Phone Number', 'woocommerce'); ?>
-        <span class="required">*</span>
-    </label>
-    <input type="text" class="input-text" name="billing_phone" id="reg_billing_phone"
-        value="<?php echo esc_attr($billing_phone_value); ?>" required />
-</p>
+<div class="form-row form-row-wide wolve-phone-wrapper" style="display:flex; align-items:flex-end;">
+
+    <!-- Country code -->
+    <p class="form-row" style="margin:0;">
+        <label for="reg_phone_country_code">
+            <?php _e( 'Phone', 'woocommerce' ); ?> <span class="required">*</span>
+        </label>
+        <input type="text"
+               name="phone_country_code"
+               id="reg_phone_country_code"
+               class="input-text"
+               placeholder="+1"
+               maxlength="4" /* allows e.g. +358 */
+               style="width:80px;text-align:center;"
+               value="<?php echo esc_attr( $country_code_value ); ?>"
+               required />
+    </p>
+
+    <!-- Local phone number (label kept for accessibility, visually hidden) -->
+    <p class="form-row" style="margin:0; flex:1;">
+        <label for="reg_phone_number" class="screen-reader-text" style="position:absolute;left:-9999px;">
+            <?php _e( 'Phone number', 'woocommerce' ); ?> <span class="required">*</span>
+        </label>
+        <input type="text"
+               name="phone_number"
+               id="reg_phone_number"
+               class="input-text"
+               value="<?php echo esc_attr( $phone_number_value ); ?>"
+               required />
+    </p>
+
+</div>
 <?php
     }
 }
@@ -290,8 +318,11 @@ add_action('woocommerce_register_post', 'wolve_loyalty_validate_phone_number', 1
 function wolve_loyalty_validate_phone_number($username, $email, $validation_errors)
 {
     $require_phone = get_option('wolve_loyalty_require_phone_field');
-    if ($require_phone && empty($_POST['billing_phone'])) {
-        $validation_errors->add('billing_phone_error', __('Phone number is required.', 'woocommerce'));
+    if ( $require_phone ) {
+        if ( empty( $_POST['phone_country_code'] ) || empty( $_POST['phone_number'] ) ) {
+            $validation_errors->add( 'billing_phone_error',
+                __( 'Country code and phone number are both required.', 'woocommerce' ) );
+        }
     }
     return $validation_errors;
 }
@@ -305,20 +336,13 @@ add_action('woocommerce_created_customer', 'wolve_loyalty_save_phone_number');
  */
 function wolve_loyalty_save_phone_number($customer_id)
 {
-    // Check if the billing_phone field is set in the POST data
-    if (isset($_POST['billing_phone'])) {
-        // Remove slashes from the input data
-        $sanitized_phone = sanitize_text_field(wp_unslash($_POST['billing_phone']));
+    if ( isset( $_POST['phone_country_code'], $_POST['phone_number'] ) ) {
+        $country   = sanitize_text_field( wp_unslash( $_POST['phone_country_code'] ) );
+        $number    = sanitize_text_field( wp_unslash( $_POST['phone_number'] ) );
 
-        // Optional: Validate the phone number format
-        // This regex allows digits, spaces, dashes, parentheses, and plus signs, with a length between 7 and 20 characters
-        if (preg_match('/^\+?[0-9\s\-()]{7,20}$/', $sanitized_phone)) {
-            // Update the user meta with the sanitized phone number
-            update_user_meta($customer_id, 'billing_phone', $sanitized_phone);
-        } else {
-            // Optional: Add an error notice if the phone number is invalid
-            wc_add_notice(__('Please enter a valid phone number.', 'woocommerce'), 'error');
-        }
+        $full_phone = $country . preg_replace( '/\s+/', '', $number ); // "+47" . "12345678"
+
+        update_user_meta( $customer_id, 'billing_phone', $full_phone );
     }
 }
 add_action('woocommerce_created_customer', 'wolve_loyalty_save_phone_number');

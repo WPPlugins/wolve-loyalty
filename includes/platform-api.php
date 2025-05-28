@@ -143,11 +143,11 @@ class Wolve_Loyalty_PlatformAPI
             return [];
         }
 
-        // Check and prepend %2b47 if necessary
-        if (strpos($phone_number, '+47') === 0) {
-            $phone_number = '%2b47' . substr($phone_number, 3);
-        } elseif (!preg_match('/^%2b47/', $phone_number)) {
-            $phone_number = '%2b47' . ltrim($phone_number, '+');
+
+        if (!preg_match('/^%2b/i', $phone_number)) {
+            $phone_number = rawurlencode($phone_number);
+            // Ensure "+" is represented in lowercase – %2b instead of %2B.
+            $phone_number = preg_replace('/%2B/i', '%2b', $phone_number);
         }
 
         $api_url = $this->base_url . '/company/member/loyalty-rewards?phoneNumber=' . $phone_number;

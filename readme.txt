@@ -2,8 +2,8 @@
 Contributors: josephnimoson,
 Tags: loyalty, rewards, customer-engagement
 Requires at least: 1.0.0
-Tested up to: 6.7.2
-Stable tag: 1.0.2
+Tested up to: 6.8.1
+Stable tag: 1.0.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,6 +18,8 @@ Wolve is a loyalty platform plugin designed to help you easily reward your custo
 - Create and manage a comprehensive loyalty program
 - Reward points for purchases
 - Create coupons
+- Tiered Programs
+- Referrals 
 - Integration with WooCommerce for seamless transactions
 - Track user activities and engagement with detailed reports in Wolve Platform
 
@@ -30,7 +32,7 @@ Wolve is a loyalty platform plugin designed to help you easily reward your custo
 
 == How to Obtain Credentials to Connect Your Store ==
 
-Reach out to our support and customer service team at post@wolve.no, and they will provide you with an API key to connect your store.
+Reach out to our support and customer service team at post@wolve.ai, and they will provide you with an API key to connect your store.
 
 == Frequently Asked Questions ==
 
@@ -51,9 +53,14 @@ Yes, Wolve Loyalty fully integrates with WooCommerce for seamless rewards distri
 
 == Changelog ==
 
+= 1.0.3 =
+
+– Added support cross country loyalty programs. 
+
 = 1.0.2 =
 
-- Added support for woocommerce datavisualization.
+– Added support for woocommerce datavisualization.
+
 
 Zip folder mac
 #zip -r wolve-wp-plugin.zip wolve-wp-plugin
