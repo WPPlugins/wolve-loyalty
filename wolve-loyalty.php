@@ -5,7 +5,7 @@
  * Author:            Wolve IT
  * Author URI:        https://wolve.ai
  * Tested up to:      6.8.1
- * Version:           1.0.4
+ * Version:           1.0.5
  * Text Domain:       wolve-loyalty
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -21,6 +21,28 @@ require_once plugin_dir_path(__FILE__) . 'includes/member/member.php';
 require_once plugin_dir_path(__FILE__) . 'includes/receipt/receipt.php';
 require_once plugin_dir_path(__FILE__) . 'includes/platform-api.php';
 require_once plugin_dir_path(__FILE__) . 'includes/benefits/benefits_display.php';
+
+// -----------------------------------------------------------------------------
+// Debug helper: Log cart fees as soon as the WooCommerce order object is created
+// -----------------------------------------------------------------------------
+
+add_action(
+    'woocommerce_checkout_create_order',
+    function ( $order, $data ) {
+        // WooCommerce may clear the cart or it might not be initialised here, so
+        // guard against null to avoid a fatal error (and guarantee the log entry).
+
+        $fees = null;
+        if ( function_exists( 'WC' ) && WC()->cart ) {
+            $fees = WC()->cart->get_fees();
+        }
+
+        error_log( 'Wolve-loyalty - cart fees arriving at create_order: ' .
+                   print_r( $fees, true ) );
+    },
+    5,
+    2
+);
 
 
 class Wolveloyalty

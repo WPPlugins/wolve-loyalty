@@ -256,13 +256,25 @@ function wolve_loyalty_add_benefit_discount($cart)
     }
 }
 
-// Clear the benefit discount session data after order is completed
-add_action('woocommerce_thankyou', 'wolve_loyalty_clear_benefit_discount_after_purchase');
-function wolve_loyalty_clear_benefit_discount_after_purchase($order_id)
-{
-    WC()->session->__unset('wolve_loyalty_benefit_discount');
-    WC()->session->__unset('wolve_loyalty_benefit_used'); // Clear bonus used session data
+/**
+ * Clear the stored benefit data only after the order is safely completed.
+ *
+ * We use the `woocommerce_thankyou` hook which fires on the order-received
+ * page, ensuring the WooCommerce order object has already been written to the
+ * database (so reading the session here is still safe if you need to deduct
+ * loyalty points, etc.).
+ */
+function wolve_loyalty_clear_discount_after_order( $order_id ) {
+    // Discount lines.
+    WC()->session->__unset( 'wolve_loyalty_benefit_discount' );
+    WC()->session->__unset( 'wolve_loyalty_benefit_used' );
+
+    // Metadata used to remember what kind of benefit was applied.
+    WC()->session->__unset( 'wolve_loyalty_applied_benefit' );
+
+    error_log( 'Wolve Loyalty: cleared benefit session data after order #' . $order_id );
 }
+add_action( 'woocommerce_thankyou', 'wolve_loyalty_clear_discount_after_order', 10 );
 
 // Function to store the benefit discount in the order meta
 add_action('woocommerce_checkout_create_order', 'wolve_loyalty_store_benefit_discount_in_order', 20, 2);
@@ -277,50 +289,36 @@ function wolve_loyalty_store_benefit_discount_in_order($order, $data)
     }
 }
 
-// Ensure the discount actually appears as an order fee even if cart fee was
-// stripped by another plugin during checkout processing.
-add_action( 'woocommerce_checkout_create_order', 'wolve_loyalty_copy_benefit_fee_to_order', 30, 2 );
-function wolve_loyalty_copy_benefit_fee_to_order( $order, $data ) {
-    $discount = WC()->session->get( 'wolve_loyalty_benefit_discount', 0 );
-    if ( $discount != 0 ) {
-        // Remove any pre-existing fee line with the same name to avoid dupes.
-        foreach ( $order->get_items( 'fee' ) as $item_id => $fee_item ) {
-            if ( $fee_item->get_name() === __( 'Bonusprogram', 'wolve-loyalty' ) ) {
-                $order->remove_item( $item_id );
-            }
-        }
+/*
+ * Deprecated: copying benefit fee to the order object at checkout creation.
+ *
+ * The following hook and callback have been disabled in favour of letting the
+ * native WooCommerce cart-fee mechanism store the fee line automatically.
+ */
 
-        $item = new WC_Order_Item_Fee();
-        $item->set_name( __( 'Bonusprogram', 'wolve-loyalty' ) );
-        $item->set_amount( $discount ); // negative value.
-        $item->set_total( $discount );
-        $order->add_item( $item );
-    }
-}
+// add_action( 'woocommerce_checkout_create_order',
+//             'wolve_loyalty_copy_benefit_fee_to_order', 30, 2 );
+//
+// function wolve_loyalty_copy_benefit_fee_to_order( $order, $data ) {
+//     $discount = WC()->session->get( 'wolve_loyalty_benefit_discount', 0 );
+//     if ( $discount != 0 ) {
+//         // Remove any pre-existing fee line with the same name to avoid dupes.
+//         foreach ( $order->get_items( 'fee' ) as $item_id => $fee_item ) {
+//             if ( $fee_item->get_name() === __( 'Bonusprogram', 'wolve-loyalty' ) ) {
+//                 $order->remove_item( $item_id );
+//             }
+//         }
+//
+//         $item = new WC_Order_Item_Fee();
+//         $item->set_name( __( 'Bonusprogram', 'wolve-loyalty' ) );
+//         $item->set_amount( $discount ); // negative value.
+//         $item->set_total( $discount );
+//         $order->add_item( $item );
+//     }
+// }
 
-add_action('woocommerce_before_calculate_totals', 'wolve_loyalty_clear_benefit_discount_on_refresh');
-
-function wolve_loyalty_clear_benefit_discount_on_refresh( $cart ) {
-
-    /*
-     * Avoid clearing the discount while the customer is interacting with the
-     * cart / checkout or immediately after completing the order.  Only wipe
-     * the temporary session keys on other front-end page loads.
-     */
-
-    if ( is_admin() || defined( 'DOING_AJAX' ) ) {
-        return; // Backend and AJAX must keep session intact.
-    }
-
-    if ( is_cart() || is_checkout() || is_order_received_page() ) {
-        return; // Keep discount visible until the order is finished.
-    }
-
-    WC()->session->__unset( 'wolve_loyalty_benefit_discount' );
-    WC()->session->__unset( 'wolve_loyalty_benefit_used' );
-
-    error_log( 'Wolve Loyalty: cleared benefit_discount outside cart/checkout.' );
-}
+# Disabled – we now clear the discount exclusively after the order is finished.
+// add_action('woocommerce_before_calculate_totals', 'wolve_loyalty_clear_benefit_discount_on_refresh');
 
 function enqueue_wolve_loyalty_scripts()
 {
@@ -337,5 +335,41 @@ function enqueue_wolve_loyalty_scripts()
     ));
 }
 add_action('wp_enqueue_scripts', 'enqueue_wolve_loyalty_scripts');
+
+/**
+ * Clear the stored loyalty discount unless the shopper is actively in the
+ * middle of the AJAX checkout flow.
+ *
+ * Runs on every normal page load via the `wp` hook (priority 9 – early, but
+ * after query vars are set).  Skips WooCommerce internal AJAX requests so the
+ * data stays available while an order is being created or paid.
+ */
+function wolve_loyalty_maybe_clear_discount() {
+
+    // 1. Never run during WooCommerce internal Ajax calls.
+    if ( wp_doing_ajax() || defined( 'WC_DOING_AJAX' ) ) {
+        return;
+    }
+
+    // Helper to wipe all benefit-related session keys.
+    $wipe_benefit_session = function () {
+        WC()->session->__unset( 'wolve_loyalty_benefit_discount' );
+        WC()->session->__unset( 'wolve_loyalty_benefit_used' );
+        WC()->session->__unset( 'wolve_loyalty_applied_benefit' );
+    };
+
+    // 2. If we are *not* on the cart or checkout page, always clear.
+    if ( ! is_cart() && ! is_checkout() ) {
+        $wipe_benefit_session();
+        return;
+    }
+
+    // 3. We *are* on cart / checkout.  Only keep the discount when the request
+    //    explicitly says so (our AJAX handler does this via a request param).
+    if ( empty( $_REQUEST['wolve_loyalty_use_benefit'] ) ) {
+        $wipe_benefit_session();
+    }
+}
+add_action( 'wp', 'wolve_loyalty_maybe_clear_discount', 9 );
 
 ?>
