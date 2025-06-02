@@ -345,31 +345,35 @@ add_action('wp_enqueue_scripts', 'enqueue_wolve_loyalty_scripts');
  * data stays available while an order is being created or paid.
  */
 function wolve_loyalty_maybe_clear_discount() {
+    /* 1 ▸ Never run in the back-end unless this is an Ajax request     *     that WooCommerce itself is handling. */
+    if ( is_admin() && ! wp_doing_ajax() && ! defined( 'WC_DOING_AJAX' ) ) {
+        return;
+    }
 
-    // 1. Never run during WooCommerce internal Ajax calls.
+    /* 2 ▸ Make sure the session object exists before touching it. */
+    if ( ! function_exists( 'WC' ) || is_null( WC()->session ) ) {
+        return;
+    }
+
+    /** ----- existing logic below this line ----- */
+
+    // Skip clearing while WC's internal Ajax checkout is running.
     if ( wp_doing_ajax() || defined( 'WC_DOING_AJAX' ) ) {
         return;
     }
 
-    // Helper to wipe all benefit-related session keys.
-    $wipe_benefit_session = function () {
-        WC()->session->__unset( 'wolve_loyalty_benefit_discount' );
-        WC()->session->__unset( 'wolve_loyalty_benefit_used' );
-        WC()->session->__unset( 'wolve_loyalty_applied_benefit' );
-    };
-
-    // 2. If we are *not* on the cart or checkout page, always clear.
+    // If we are not on cart/checkout, always clear.
     if ( ! is_cart() && ! is_checkout() ) {
-        $wipe_benefit_session();
+        WC()->session->__unset( 'wolve_loyalty_discount' );
         return;
     }
 
-    // 3. We *are* on cart / checkout.  Only keep the discount when the request
-    //    explicitly says so (our AJAX handler does this via a request param).
+    // On cart/checkout only keep the key when the request says so.
     if ( empty( $_REQUEST['wolve_loyalty_use_benefit'] ) ) {
-        $wipe_benefit_session();
+        WC()->session->__unset( 'wolve_loyalty_discount' );
     }
 }
+
 add_action( 'wp', 'wolve_loyalty_maybe_clear_discount', 9 );
 
 ?>

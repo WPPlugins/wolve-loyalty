@@ -1,11 +1,11 @@
 <?php
 /**
  * Plugin Name:       Wolve Loyalty
- * Description:       A loyalty program plugin for WordPress.
+ * Description:       Automate rewards, boost repeat purchases and grow revenue. Online and in-store.
  * Author:            Wolve IT
  * Author URI:        https://wolve.ai
  * Tested up to:      6.8.1
- * Version:           1.0.5
+ * Version:           1.0.6
  * Text Domain:       wolve-loyalty
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html

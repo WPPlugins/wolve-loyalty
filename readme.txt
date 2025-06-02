@@ -3,7 +3,7 @@ Contributors: josephnimoson,
 Tags: loyalty, rewards, customer-engagement
 Requires at least: 1.0.0
 Tested up to: 6.8.1
-Stable tag: 1.0.5
+Stable tag: 1.0.6
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -53,6 +53,10 @@ Yes, Wolve Loyalty fully integrates with WooCommerce for seamless rewards distri
 
 == Changelog ==
 
+= 1.0.6 =
+
+– Improvements to plugin, and bug fixes.
+
 = 1.0.5 =
 
 – fixed cart bug
@@ -70,4 +74,5 @@ Yes, Wolve Loyalty fully integrates with WooCommerce for seamless rewards distri
 – Added support for woocommerce datavisualization.
 
 
-
+Zip folder mac
+#zip -r wolve-wp-plugin.zip wolve-wp-plugin
