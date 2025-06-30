@@ -28,7 +28,8 @@ function wolve_loyalty_display_benefits()
         <input type="radio" name="wolve_loyalty_benefit" value="0" data-wolve-loyalty-type="none"
             class="wolve-loyalty-benefit-use" checked>
         <div class="wolve-loyalty-benefit-details">
-            <span class="wolve-loyalty-benefit-title"><?php esc_html_e( 'Do not use my rewards', 'wolve-loyalty' ); ?></span>
+            <span
+                class="wolve-loyalty-benefit-title"><?php esc_html_e( 'Do not use my rewards', 'wolve-loyalty' ); ?></span>
         </div>
     </label>
     <?php foreach ($wolve_loyalty_benefits['cashpoints'] as $index => $cashpoint): ?>
@@ -39,13 +40,14 @@ function wolve_loyalty_display_benefits()
             data-wolve-loyalty-points="<?php echo esc_attr($cashpoint['points']); ?>">
         <div class="wolve-loyalty-benefit-details">
             <span class="wolve-loyalty-benefit-title">Bonus</span>
-            <span class="notranslate" translate="no"><?php echo esc_html( $cashpoint['points'] . ' ' . $cashpoint['title'] ); ?></span>
+            <span class="notranslate"
+                translate="no"><?php echo esc_html( $cashpoint['points'] . ' ' . $cashpoint['title'] ); ?></span>
         </div>
     </label>
     <?php endforeach; ?>
 
     <?php foreach ( $wolve_loyalty_benefits['coupons'] as $index => $coupon ) : ?>
-        <?php
+    <?php
         $wolve_loyalty_benefit_id = $coupon['id'];
         // Some API payloads use externalId, others couponId – fall back gracefully.
         $wolve_loyalty_external_id = isset( $coupon['externalId'] ) ? $coupon['externalId'] : ( $coupon['couponId'] ?? '' );
@@ -61,18 +63,18 @@ function wolve_loyalty_display_benefits()
             ? $coupon['amount'] . '%'
             : $coupon['amount'] . ' kr';
         ?>
-        <label class="wolve-loyalty-benefit-item <?php echo $coupon['status'] === 'EXPIRED' ? 'wolve-loyalty-expired' : ''; ?>">
-            <input type="radio" name="wolve_loyalty_benefit" value="<?php echo esc_attr( $wolve_loyalty_external_id ); ?>"
-                data-wolve-loyalty-type="coupon"
-                data-wolve-loyalty-value="<?php echo esc_attr( $coupon['amount'] ); ?>"
-                data-wolve-loyalty-coupon-code="<?php echo esc_attr( $wolve_loyalty_coupon_code ); ?>"
-                data-wolve-loyalty-benefit-id="<?php echo esc_attr( $wolve_loyalty_benefit_id ); ?>"
-                class="wolve-loyalty-benefit-use">
-            <div class="wolve-loyalty-benefit-details">
-                <span class="wolve-loyalty-benefit-title"><?php echo esc_html( $coupon['title'] ); ?></span>
-                <span class="notranslate" translate="no"><?php echo esc_html( $amount_display ); ?></span>
-            </div>
-        </label>
+    <label
+        class="wolve-loyalty-benefit-item <?php echo $coupon['status'] === 'EXPIRED' ? 'wolve-loyalty-expired' : ''; ?>">
+        <input type="radio" name="wolve_loyalty_benefit" value="<?php echo esc_attr( $wolve_loyalty_external_id ); ?>"
+            data-wolve-loyalty-type="coupon" data-wolve-loyalty-value="<?php echo esc_attr( $coupon['amount'] ); ?>"
+            data-wolve-loyalty-coupon-code="<?php echo esc_attr( $wolve_loyalty_coupon_code ); ?>"
+            data-wolve-loyalty-benefit-id="<?php echo esc_attr( $wolve_loyalty_benefit_id ); ?>"
+            class="wolve-loyalty-benefit-use">
+        <div class="wolve-loyalty-benefit-details">
+            <span class="wolve-loyalty-benefit-title"><?php echo esc_html( $coupon['title'] ); ?></span>
+            <span class="notranslate" translate="no"><?php echo esc_html( $amount_display ); ?></span>
+        </div>
+    </label>
     <?php endforeach; ?>
 
     <?php // ---------------- Tier information ----------------
@@ -81,13 +83,15 @@ function wolve_loyalty_display_benefits()
         $points_current = isset( $tier['points'] ) ? intval( $tier['points'] ) : 0;
         $points_to_next = isset( $tier['pointsUntilNextTier'] ) ? intval( $tier['pointsUntilNextTier'] ) : 0;
         ?>
-        <label class="wolve-loyalty-benefit-item wolve-loyalty-tier-item" style="cursor:default;">
-            <div class="wolve-loyalty-benefit-details">
-                <span class="wolve-loyalty-benefit-title"><?php echo esc_html( $tier['title'] ); ?></span>
-                <span class="notranslate" translate="no"><?php printf( 'Progress: %d / %d', $points_current, ( $points_current + $points_to_next ) ); ?></span>
-                <small class="wolve-loyalty-tier-next"><?php printf( 'Next tier: %s', esc_html( $tier['currentTierName'] ) ); ?></small>
-            </div>
-        </label>
+    <label class="wolve-loyalty-benefit-item wolve-loyalty-tier-item" style="cursor:default;">
+        <div class="wolve-loyalty-benefit-details">
+            <span class="wolve-loyalty-benefit-title"><?php echo esc_html( $tier['title'] ); ?></span>
+            <span class="notranslate"
+                translate="no"><?php printf( 'Progress: %d / %d', $points_current, ( $points_current + $points_to_next ) ); ?></span>
+            <small
+                class="wolve-loyalty-tier-next"><?php printf( 'Next tier: %s', esc_html( $tier['currentTierName'] ) ); ?></small>
+        </div>
+    </label>
     <?php endif; ?>
 </div>
 <?php
@@ -198,8 +202,8 @@ function wolve_loyalty_apply_benefit_discount()
             // Store negative value as cart fee.
             WC()->session->set( 'wolve_loyalty_benefit_discount', -$wolve_loyalty_benefit_value );
 
-            // Record raw points count – fall back to monetary value if missing.
-            $points_used = ( $wolve_loyalty_points_amount > 0 ) ? $wolve_loyalty_points_amount : $wolve_loyalty_benefit_value;
+            // Send in points as pointsAsCurrency
+            $points_used =  $wolve_loyalty_benefit_value;
             WC()->session->set( 'wolve_loyalty_benefit_used', $points_used );
         }
 
