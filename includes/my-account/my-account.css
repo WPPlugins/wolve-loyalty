@@ -1,8 +1,15 @@
+:root {
+  --wolve-bg-dark: #333333;
+  --wolve-text-main: #ffffff;
+  --wolve-accent-mint: #3de2c0;
+  --wolve-accent-gold: #d4af37;
+}
+
 .wolve-tier-box {
     display: flex;
     align-items: center;
-    background: #222;
-    color: #fff;
+    background: var(--wolve-bg-dark);
+    color: var(--wolve-text-main);
     border-radius: 8px;
     padding: 20px;
     margin-bottom: 20px;
@@ -24,11 +31,11 @@
   }
   
   .progress-ring__circle-bg {
-    stroke: #444;
+    stroke: var(--wolve-bg-dark);
   }
   
   .progress-ring__circle {
-    stroke: rgb(147, 228, 196);
+    stroke: var(--wolve-accent-mint);
     stroke-dasharray: 339.292; /* 2π·54 */
     stroke-dashoffset: 339.292;
     transition: stroke-dashoffset 0.6s ease;
@@ -49,13 +56,13 @@
   .progress-ring__text .tier-title {
     font-size: 0.9rem; /* slightly smaller */
     font-weight: bold;
-    color: #fff;
+    color: var(--wolve-text-main);
   }
 
   .current-tier-title-inside-ring {
     font-size: 0.8rem; /* slightly smaller */
     font-weight: bold;
-    color: #fff;
+    color: var(--wolve-text-main);
   }
   
   /* Ensure the tier name fits nicely inside the ring */
@@ -77,12 +84,12 @@
     font-size: 1.2rem;
     font-weight: 600; /* like body bold */
     font-family: inherit; /* ← key line */
-    color: #fff; /* already set */
+    color: var(--wolve-text-main); /* already set */
   }
   
   /* Explicitly force links inside the heading to be white too */
   .tier-info h3 a {
-    color: #fff !important;
+    color: var(--wolve-text-main) !important;
   }
   
   .tier-info p {
@@ -106,8 +113,8 @@
   .wolve-benefit-box{
     display:flex;
     align-items:center;
-    background:#222;
-    color:#fff;
+    background:var(--wolve-bg-dark);
+    color:var(--wolve-text-main);
     border-radius:8px;
     padding:18px 22px;
     margin:18px 0;
@@ -126,7 +133,7 @@
     margin: 0 0 4px;
     font-size: 1.1rem;
     font-weight: 600;
-    color: #fff; /* force white on dark card */
+    color: var(--wolve-text-main); /* force white on dark card */
     font-family: inherit; /* use same face as body text */
   }
 
@@ -142,8 +149,8 @@
   }
 
   /* ───────── variant accents ───────── */
-  .wolve-benefit-box.cashpoints    { border-left:6px solid #76ffc7; } /* mint */
-  .wolve-benefit-box.coupon        { border-left:6px solid #f0c341; } /* gold */
+  .wolve-benefit-box.cashpoints    { border-left:6px solid var(--wolve-accent-mint); } /* mint */
+  .wolve-benefit-box.coupon        { border-left:6px solid var(--wolve-accent-gold); } /* gold */
 
   /* expired coupons dimmed */
   .wolve-benefit-box.coupon.expired{
@@ -155,7 +162,7 @@
     width:10px;
     height:10px;
     border-radius:50%;
-    background:#fff;
+    background:var(--wolve-text-main);
     display:inline-block;
   }
   
@@ -168,7 +175,7 @@
 
   /* Member card accent colour (soft mint to match the left bar) */
 .wolve-benefit-box.member{
-  border-left:6px solid #76ffc7;
+  border-left:6px solid var(--wolve-accent-mint);
 }
 
 /* Make the wave icon a bit larger & centred */

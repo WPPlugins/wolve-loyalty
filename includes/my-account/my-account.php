@@ -68,7 +68,7 @@ class Wolve_Loyalty_My_Account {
         $html .= '    </svg>';
         $html .= '    <div class="progress-ring__text">';
         $html .= '      <div class="current-tier-title-inside-ring">' . esc_html( $t['currentTierName'] ) . '</div>';
-        $html .= '      <div class="tier-points">' . esc_html( $current_points ) . 'p</div>';
+        $html .= '      <div class="tier-points">' . esc_html( $current_points ) . 'xp</div>';
         $html .= '    </div>';
         $html .= '  </div>';
         $html .= '  <div class="tier-info">';

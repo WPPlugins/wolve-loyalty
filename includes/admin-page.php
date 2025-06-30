@@ -84,6 +84,8 @@ function wolve_loyalty_settings_page()
             <a href="https://www.wolve.ai/contact" target="_blank" class="button button-secondary">Get API Key</a>
         </div>
     </form>
+    <?php // ---------------- Colours section inside General tab ---------------- ?>
+    <?php wolve_loyalty_render_colors_section(); ?>
     <?php
         } elseif ($tab === 'connect-and-activate') {
             ?>
@@ -263,4 +265,197 @@ function wolve_loyalty_handle_reset()
 }
 add_action('wp_ajax_wolve_loyalty_connect_and_activate', 'wolve_loyalty_handle_connect_and_activate');
 add_action('wp_ajax_wolve_loyalty_reset', 'wolve_loyalty_handle_reset');
+
+/**
+ * ------------------------------------------------------------------------
+ * Wolve Loyalty – Colour Settings Sub-Page
+ * ------------------------------------------------------------------------
+ * Lets site admins override the four main CSS custom properties used by
+ * the loyalty components. Uses the built-in WP colour picker, stores the
+ * values as options, and prints them into <head> so the front-end picks
+ * them up automatically.
+ */
+
+// 1) Register submenu
+function wolve_loyalty_add_colors_submenu() {
+    add_submenu_page(
+        'wolve-loyalty',                               // parent slug
+        __('Wolve Loyalty Colours', 'wolve-loyalty'),  // page title
+        __('Colors', 'wolve-loyalty'),                 // menu title
+        'manage_options',                              // capability
+        'wolve-loyalty-colors',                        // slug
+        'wolve_loyalty_colors_page'                    // callback
+    );
+}
+add_action('admin_menu', 'wolve_loyalty_add_colors_submenu');
+
+// 2) Render page & handle save
+function wolve_loyalty_colors_page() {
+    if (!current_user_can('manage_options')) {
+        return;
+    }
+
+    // Handle save
+    if (isset($_POST['wolve_colors_nonce']) && wp_verify_nonce($_POST['wolve_colors_nonce'], 'save_wolve_colors')) {
+        foreach ([
+            'wolve_bg_dark'     => '#333333',
+            'wolve_text_main'   => '#ffffff',
+            'wolve_accent_mint' => '#3de2c0',
+            'wolve_accent_gold' => '#d4af37',
+        ] as $option => $default) {
+            if (isset($_POST[$option])) {
+                update_option($option, sanitize_text_field(wp_unslash($_POST[$option])));
+            }
+        }
+        add_settings_error('wolve_loyalty_colors', 'settings_updated', __('Colors saved successfully.', 'wolve-loyalty'), 'updated');
+    }
+
+    // Current values (fallback to defaults)
+    $bg   = get_option('wolve_bg_dark',    '#333333');
+    $text = get_option('wolve_text_main',  '#ffffff');
+    $mint = get_option('wolve_accent_mint','#3de2c0');
+    $gold = get_option('wolve_accent_gold','#d4af37');
+
+    ?>
+    <div class="wrap">
+        <h1><?php esc_html_e('Wolve Loyalty – Color Settings', 'wolve-loyalty'); ?></h1>
+        <p><?php esc_html_e('Adjust the palette used by the Loyalty widgets.', 'wolve-loyalty'); ?></p>
+        <?php settings_errors('wolve_loyalty_colors'); ?>
+        <form method="post">
+            <?php wp_nonce_field('save_wolve_colors', 'wolve_colors_nonce'); ?>
+            <table class="form-table"><tbody>
+                <tr>
+                    <th scope="row"><label for="wolve_bg_dark"><?php esc_html_e('Card Background', 'wolve-loyalty'); ?></label></th>
+                    <td><input type="text" id="wolve_bg_dark" name="wolve_bg_dark" class="wolve-color-field" data-css-var="--wolve-bg-dark" value="<?php echo esc_attr($bg); ?>" /></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="wolve_text_main"><?php esc_html_e('Main Text', 'wolve-loyalty'); ?></label></th>
+                    <td><input type="text" id="wolve_text_main" name="wolve_text_main" class="wolve-color-field" data-css-var="--wolve-text-main" value="<?php echo esc_attr($text); ?>" /></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="wolve_accent_mint"><?php esc_html_e('Tier / Points Accent (Mint)', 'wolve-loyalty'); ?></label></th>
+                    <td><input type="text" id="wolve_accent_mint" name="wolve_accent_mint" class="wolve-color-field" data-css-var="--wolve-accent-mint" value="<?php echo esc_attr($mint); ?>" /></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="wolve_accent_gold"><?php esc_html_e('Coupon Accent (Gold)', 'wolve-loyalty'); ?></label></th>
+                    <td><input type="text" id="wolve_accent_gold" name="wolve_accent_gold" class="wolve-color-field" data-css-var="--wolve-accent-gold" value="<?php echo esc_attr($gold); ?>" /></td>
+                </tr>
+            </tbody></table>
+            <?php submit_button(); ?>
+        </form>
+        <?php
+        $my_account_id = get_option('woocommerce_myaccount_page_id');
+        if ($my_account_id) {
+            /* --- Live Preview (temporarily disabled) ---
+            $url = get_permalink($my_account_id);
+            echo '<hr/>';
+            echo '<h2>Live Preview</h2>';
+            echo '<div id="wolve-color-preview" style="padding:20px; background:#f5f5f5;">';
+            echo do_shortcode('[wolve_loyalty_profile]');
+            echo '</div>';
+            echo '<p><em>Adjust the colours above to see this preview update in real time.</em></p>';
+            */
+        }
+        ?>
+    </div>
+    <?php
+}
+
+// 3) Enqueue colour-picker assets only on this page
+function wolve_loyalty_colors_admin_scripts($hook_suffix) {
+    // Load on the main Wolve Loyalty page (any tab)
+    if (strpos($hook_suffix, 'wolve-loyalty') !== false) {
+        wp_enqueue_style('wp-color-picker');
+        wp_enqueue_script('wolve-loyalty-colors-js', plugin_dir_url(__FILE__) . 'admin-colors.js', array('wp-color-picker', 'jquery'), '1.0', true);
+    }
+}
+add_action('admin_enqueue_scripts', 'wolve_loyalty_colors_admin_scripts');
+
+// 4) Output CSS vars on the front-end
+function wolve_loyalty_output_custom_colors() {
+    $bg   = get_option('wolve_bg_dark',    '#333333');
+    $text = get_option('wolve_text_main',  '#ffffff');
+    $mint = get_option('wolve_accent_mint','#3de2c0');
+    $gold = get_option('wolve_accent_gold','#d4af37');
+
+    echo '<style>:root{' .
+        '--wolve-bg-dark:'   . esc_attr($bg)   . ';' .
+        '--wolve-text-main:' . esc_attr($text) . ';' .
+        '--wolve-accent-mint:' . esc_attr($mint) . ';' .
+        '--wolve-accent-gold:' . esc_attr($gold) . ';' .
+    '}</style>';
+}
+add_action('wp_head', 'wolve_loyalty_output_custom_colors');
+
+/**
+ * Render the Colours form section (used inside the General tab)
+ */
+function wolve_loyalty_render_colors_section() {
+    // Handle save when colours form posts back
+    if (isset($_POST['wolve_colors_nonce']) && wp_verify_nonce($_POST['wolve_colors_nonce'], 'save_wolve_colors')) {
+        foreach ([
+            'wolve_bg_dark'     => '#333333',
+            'wolve_text_main'   => '#ffffff',
+            'wolve_accent_mint' => '#3de2c0',
+            'wolve_accent_gold' => '#d4af37',
+        ] as $option => $default) {
+            if (isset($_POST[$option])) {
+                update_option($option, sanitize_text_field(wp_unslash($_POST[$option])));
+            }
+        }
+        add_settings_error('wolve_loyalty_colors', 'settings_updated', __('Colors saved successfully.', 'wolve-loyalty'), 'updated');
+    }
+
+    // Fetch current colours
+    $bg   = get_option('wolve_bg_dark',    '#333333');
+    $text = get_option('wolve_text_main',  '#ffffff');
+    $mint = get_option('wolve_accent_mint','#3de2c0');
+    $gold = get_option('wolve_accent_gold','#d4af37');
+
+    // Output section
+    echo '<hr/><h2>'. esc_html__('Color Settings', 'wolve-loyalty') .'</h2>';
+    settings_errors('wolve_loyalty_colors');
+    echo '<form method="post">';
+    wp_nonce_field('save_wolve_colors', 'wolve_colors_nonce');
+    echo '<table class="form-table"><tbody>';
+
+    echo '<tr><th scope="row"><label for="wolve_bg_dark">'. esc_html__('Card Background', 'wolve-loyalty') .'</label></th><td>';
+    echo '<input type="text" id="wolve_bg_dark" name="wolve_bg_dark" class="wolve-color-field" data-css-var="--wolve-bg-dark" value="'. esc_attr($bg) .'" />';
+    echo '</td></tr>';
+
+    echo '<tr><th scope="row"><label for="wolve_text_main">'. esc_html__('Main Text', 'wolve-loyalty') .'</label></th><td>';
+    echo '<input type="text" id="wolve_text_main" name="wolve_text_main" class="wolve-color-field" data-css-var="--wolve-text-main" value="'. esc_attr($text) .'" />';
+    echo '</td></tr>';
+
+    echo '<tr><th scope="row"><label for="wolve_accent_mint">'. esc_html__('Tier / Points Accent (Mint)', 'wolve-loyalty') .'</label></th><td>';
+    echo '<input type="text" id="wolve_accent_mint" name="wolve_accent_mint" class="wolve-color-field" data-css-var="--wolve-accent-mint" value="'. esc_attr($mint) .'" />';
+    echo '</td></tr>';
+
+    echo '<tr><th scope="row"><label for="wolve_accent_gold">'. esc_html__('Coupon Accent (Gold)', 'wolve-loyalty') .'</label></th><td>';
+    echo '<input type="text" id="wolve_accent_gold" name="wolve_accent_gold" class="wolve-color-field" data-css-var="--wolve-accent-gold" value="'. esc_attr($gold) .'" />';
+    echo '</td></tr>';
+
+    echo '</tbody></table>';
+    submit_button(__('Save Color Changes', 'wolve-loyalty'), 'secondary');
+    echo '</form>';
+
+    // Live preview iframe (same as before)
+    $my_account_id = get_option('woocommerce_myaccount_page_id');
+    if ($my_account_id) {
+        /* --- Live Preview (temporarily disabled) ---
+        $url = get_permalink($my_account_id);
+        echo '<hr/>';
+        echo '<h2>Live Preview</h2>';
+        echo '<div id="wolve-color-preview" style="padding:20px; background:#f5f5f5;">';
+        echo do_shortcode('[wolve_loyalty_profile]');
+        echo '</div>';
+        echo '<p><em>Adjust the colours above to see this preview update in real time.</em></p>';
+        */
+    }
+}
+
+// ------------------------------------------------------------------------
+// end colour settings additions
+// ------------------------------------------------------------------------
+
 ?>
