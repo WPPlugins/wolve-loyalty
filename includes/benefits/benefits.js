@@ -5,18 +5,21 @@ jQuery(document).ready(function ($) {
     var wolveLoyaltyBenefitValue =
       parseFloat(selectedBenefit.data("wolve-loyalty-value")) || 0;
     var wolveLoyaltyBenefitId = selectedBenefit.val();
+    var wolveLoyaltyPointsAmount = parseInt(selectedBenefit.data("wolve-loyalty-points")) || 0;
 
     wolveLoyaltyApplyBenefit(
       wolveLoyaltyBenefitType,
       wolveLoyaltyBenefitValue,
-      wolveLoyaltyBenefitId
+      wolveLoyaltyBenefitId,
+      wolveLoyaltyPointsAmount
     );
   });
 
   function wolveLoyaltyApplyBenefit(
     wolveLoyaltyBenefitType,
     wolveLoyaltyBenefitValue,
-    wolveLoyaltyBenefitId
+    wolveLoyaltyBenefitId,
+    wolveLoyaltyPointsAmount
   ) {
     if (wolveLoyaltyBenefitType === "none") {
       $.ajax({
@@ -43,6 +46,7 @@ jQuery(document).ready(function ($) {
           wolve_loyalty_benefit_type: wolveLoyaltyBenefitType,
           wolve_loyalty_benefit_value: wolveLoyaltyBenefitValue,
           wolve_loyalty_benefit_id: wolveLoyaltyBenefitId,
+          wolve_loyalty_points_amount: wolveLoyaltyPointsAmount,
           wolve_loyalty_apply_discount_nonce:
             wolveLoyaltyParams.apply_discount_nonce,
         },

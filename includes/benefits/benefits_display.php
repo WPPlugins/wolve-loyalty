@@ -16,7 +16,7 @@ function wolve_loyalty_display_benefits()
 
     // Check if data is retrieved
     if (empty($wolve_loyalty_benefits)) {
-        echo '<p>' . esc_html__( 'No benefits available at this time.', 'wolve-loyalty' ) . '</p>';
+        echo '<p>' . esc_html__( 'No available rewards at this time.', 'wolve-loyalty' ) . '</p>';
         return;
     }
 
@@ -28,14 +28,15 @@ function wolve_loyalty_display_benefits()
         <input type="radio" name="wolve_loyalty_benefit" value="0" data-wolve-loyalty-type="none"
             class="wolve-loyalty-benefit-use" checked>
         <div class="wolve-loyalty-benefit-details">
-            <span class="wolve-loyalty-benefit-title"><?php esc_html_e( 'Dont use benefits', 'wolve-loyalty' ); ?></span>
+            <span class="wolve-loyalty-benefit-title"><?php esc_html_e( 'Do not use my rewards', 'wolve-loyalty' ); ?></span>
         </div>
     </label>
     <?php foreach ($wolve_loyalty_benefits['cashpoints'] as $index => $cashpoint): ?>
     <label class="wolve-loyalty-benefit-item">
         <input type="radio" name="wolve_loyalty_benefit" value="<?php echo esc_attr($cashpoint['id']); ?>"
             data-wolve-loyalty-type="cashpoints" class="wolve-loyalty-benefit-use"
-            data-wolve-loyalty-value="<?php echo esc_attr($cashpoint['points']); ?>">
+            data-wolve-loyalty-value="<?php echo esc_attr($cashpoint['pointsAsCurrency']); ?>"
+            data-wolve-loyalty-points="<?php echo esc_attr($cashpoint['points']); ?>">
         <div class="wolve-loyalty-benefit-details">
             <span class="wolve-loyalty-benefit-title">Bonus</span>
             <span class="notranslate" translate="no"><?php echo esc_html( $cashpoint['points'] . ' ' . $cashpoint['title'] ); ?></span>
@@ -112,6 +113,7 @@ function wolve_loyalty_add_benefits_to_checkout()
             'data-wolve-loyalty-value' => array(),
             'data-wolve-loyalty-coupon-code' => array(),
             'data-wolve-loyalty-benefit-id' => array(),
+            'data-wolve-loyalty-points' => array(),
         ),
         'div' => array(
             'class' => array(),
@@ -146,11 +148,17 @@ add_action('wp_ajax_nopriv_wolve_loyalty_apply_benefit_discount', 'wolve_loyalty
 function wolve_loyalty_apply_benefit_discount()
 {
     error_log('(wolve_loyalty_apply_benefit_discount) runs');
-    if (isset($_POST['wolve_loyalty_benefit_type'], $_POST['wolve_loyalty_benefit_value'], $_POST['wolve_loyalty_benefit_id'])) {
-        $wolve_loyalty_benefit_type = sanitize_text_field($_POST['wolve_loyalty_benefit_type']);
-        $wolve_loyalty_benefit_value = floatval($_POST['wolve_loyalty_benefit_value']);
-        $wolve_loyalty_benefit_id = sanitize_text_field($_POST['wolve_loyalty_benefit_id']);
-        error_log('(wolve_loyalty_apply_benefit_discount) benefit' . $wolve_loyalty_benefit_type . $wolve_loyalty_benefit_value . $wolve_loyalty_benefit_id);
+    if ( isset( $_POST['wolve_loyalty_benefit_type'], $_POST['wolve_loyalty_benefit_value'], $_POST['wolve_loyalty_benefit_id'] ) ) {
+        $wolve_loyalty_benefit_type  = sanitize_text_field( $_POST['wolve_loyalty_benefit_type'] );
+        $wolve_loyalty_benefit_value = floatval( $_POST['wolve_loyalty_benefit_value'] ); // monetary value (pointsAsCurrency)
+        $wolve_loyalty_benefit_id   = sanitize_text_field( $_POST['wolve_loyalty_benefit_id'] );
+
+        // Optional: actual points count submitted by the front-end.
+        $wolve_loyalty_points_amount = isset( $_POST['wolve_loyalty_points_amount'] )
+            ? intval( $_POST['wolve_loyalty_points_amount'] )
+            : 0;
+
+        error_log( '(wolve_loyalty_apply_benefit_discount) benefit ' . $wolve_loyalty_benefit_type . ' ' . $wolve_loyalty_benefit_value . ' (id ' . $wolve_loyalty_benefit_id . ')' );
 
         // Verify the nonce for security (assuming a nonce is sent)
         if (
@@ -178,16 +186,26 @@ function wolve_loyalty_apply_benefit_discount()
 
         $cart_total = WC()->cart->get_cart_contents_total();
 
-        if ($wolve_loyalty_benefit_value >= $cart_total) {
-            $new_value = $cart_total;
-            $wolve_loyalty_benefit_value = $new_value;
+        // Cap discount only for cashpoints so we never over-discount.
+        if ( $wolve_loyalty_benefit_type === 'cashpoints' && $wolve_loyalty_benefit_value > $cart_total ) {
+            $wolve_loyalty_benefit_value = $cart_total;
         }
 
-        // Only set wolve_loyalty_benefit_used if it is cashpoints
-        if ($wolve_loyalty_benefit_type === 'cashpoints') {
-            WC()->session->set('wolve_loyalty_benefit_discount', -$wolve_loyalty_benefit_value);
-            WC()->session->set('wolve_loyalty_benefit_used', $wolve_loyalty_benefit_value);
+        /* ---------------------------------------------------------------
+         * Apply Cash-points discount (negative fee line)
+         * -------------------------------------------------------------*/
+        if ( $wolve_loyalty_benefit_type === 'cashpoints' ) {
+            // Store negative value as cart fee.
+            WC()->session->set( 'wolve_loyalty_benefit_discount', -$wolve_loyalty_benefit_value );
+
+            // Record raw points count – fall back to monetary value if missing.
+            $points_used = ( $wolve_loyalty_points_amount > 0 ) ? $wolve_loyalty_points_amount : $wolve_loyalty_benefit_value;
+            WC()->session->set( 'wolve_loyalty_benefit_used', $points_used );
         }
+
+        /* ---------------------------------------------------------------
+         * Apply Coupon discount (unchanged)
+         * -------------------------------------------------------------*/
         if ($wolve_loyalty_benefit_type === 'coupon') {
             $wolve_loyalty_wccoupon = new WC_Coupon($wolve_loyalty_benefit_id);
             if ($wolve_loyalty_wccoupon->get_id()) {
@@ -195,8 +213,12 @@ function wolve_loyalty_apply_benefit_discount()
                 WC()->cart->apply_coupon($wolve_loyalty_coupon_code);
             }
         }
-        WC()->session->set('wolve_loyalty_applied_benefit', ['benefit_type' => $wolve_loyalty_benefit_type, 'benefit_id' => $wolve_loyalty_benefit_id,]);
-        
+
+        // Remember what benefit is currently applied.
+        WC()->session->set( 'wolve_loyalty_applied_benefit', [
+            'benefit_type' => $wolve_loyalty_benefit_type,
+            'benefit_id'   => $wolve_loyalty_benefit_id,
+        ] );
     }
 
     wp_die();
@@ -237,7 +259,7 @@ function wolve_loyalty_remove_applied_benefit() {
 
         WC()->session->__unset('wolve_loyalty_applied_benefit');
     } else {
-        error_log('No applied benefit found in session.');
+        error_log('No applied rewards found in session.');
     }
 }
 // Apply the discount to the cart total

@@ -5,7 +5,7 @@
  * Author:            Wolve IT
  * Author URI:        https://wolve.ai
  * Tested up to:      6.8.1
- * Version:           1.0.6
+ * Version:           1.0.7
  * Text Domain:       wolve-loyalty
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -21,6 +21,8 @@ require_once plugin_dir_path(__FILE__) . 'includes/member/member.php';
 require_once plugin_dir_path(__FILE__) . 'includes/receipt/receipt.php';
 require_once plugin_dir_path(__FILE__) . 'includes/platform-api.php';
 require_once plugin_dir_path(__FILE__) . 'includes/benefits/benefits_display.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/my-account/my-account.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/currency/currency-map.php';
 
 // -----------------------------------------------------------------------------
 // Debug helper: Log cart fees as soon as the WooCommerce order object is created
@@ -371,5 +373,29 @@ add_action('woocommerce_created_customer', 'wolve_loyalty_save_phone_number');
 
 
 new Wolveloyalty();
+
+add_action('wp_enqueue_scripts', 'enqueue_wolve_loyalty_scripts');
+
+// Enqueue stylesheet for the My-Account area only.
+add_action( 'wp_enqueue_scripts', function () {
+    if ( is_account_page() ) {
+        $base = plugin_dir_url( __FILE__ );
+
+        wp_enqueue_style(
+            'wolve-loyalty-my-account',
+            $base . 'includes/my-account/my-account.css',
+            [],
+            '1.0'
+        );
+
+        wp_enqueue_script(
+            'wolve-loyalty-my-account-js',
+            $base . 'includes/my-account/my-account.js',
+            [],
+            '1.0',
+            true
+        );
+    }
+} );
 
 ?>
