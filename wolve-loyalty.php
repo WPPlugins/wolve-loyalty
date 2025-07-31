@@ -2,10 +2,10 @@
 /**
  * Plugin Name:       Wolve Loyalty
  * Description:       Automate rewards, boost repeat purchases and grow revenue. Online and in-store.
- * Author:            Wolve IT
+ * Author:            josephnimoson
  * Author URI:        https://wolve.ai
- * Tested up to:      6.8.1
- * Version:           1.0.9
+ * Tested up to:      6.8.2
+ * Version:           1.1.0
  * Text Domain:       wolve-loyalty
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -251,17 +251,24 @@ class Wolveloyalty
                 error_log('Phone number after profile update for user ID: ' . $user_id . ' is ' . $phone_number);
 
                 $customer = get_userdata($user_id);
-                $data = array(
-                    'id' => $user_id,
+                
+                // Prepare member data with all available fields
+                $member_data = array(
+                    'phone_number' => $phone_number,
+                    'external_id' => $customer_id,
                     'email' => $customer->user_email,
-                    'name' => $customer->display_name,
-                    'phone' => $phone_number,
-                    'customerId' => $customer_id,
+                    'first_name' => get_user_meta($user_id, 'billing_first_name', true) ?: $customer->first_name,
+                    'last_name' => get_user_meta($user_id, 'billing_last_name', true) ?: $customer->last_name,
+                    'address' => get_user_meta($user_id, 'billing_address_1', true),
+                    'postal_code' => get_user_meta($user_id, 'billing_postcode', true),
+                    'country' => get_user_meta($user_id, 'billing_country', true),
+                    'accepts_sms' => true,  // Default to true, you may want to make this configurable
+                    'accepts_email' => true // Default to true, you may want to make this configurable
                 );
 
-                error_log('Customer data to be sent to the webhook: ' . print_r($data, true));
+                error_log('Member data to be sent to Wolve API: ' . print_r($member_data, true));
                 $platform_api = new Wolve_Loyalty_PlatformAPI();
-                $platform_api->create_member($phone_number, $customer_id);
+                $platform_api->create_member($member_data);
             }
         }, 10, 2);
     }

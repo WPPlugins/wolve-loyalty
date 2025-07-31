@@ -139,16 +139,16 @@ function wolve_loyalty_settings()
     );
 
     add_settings_field(
-        'wolve_loyalty_api_key',
-        'API Key',
-        'wolve_loyalty_api_key_callback',
+        'wolve_loyalty_company_id',
+        'Company ID',
+        'wolve_loyalty_company_id_callback',
         'wolve-loyalty',
         'wolve_loyalty_main_section'
     );
     add_settings_field(
-        'wolve_loyalty_company_id',
-        'Company ID',
-        'wolve_loyalty_company_id_callback',
+        'wolve_loyalty_api_key',
+        'API Key',
+        'wolve_loyalty_api_key_callback',
         'wolve-loyalty',
         'wolve_loyalty_main_section'
     );
@@ -190,9 +190,9 @@ function wolve_loyalty_process_saved_settings($option_name, $old_value, $value)
         // Log the updated value
         error_log("Wolve Loyalty Plugin - $option_name updated to: $value");
 
-        // Initialize the WolveLoyalty class and set the values
-        if (class_exists('WolveLoyalty')) {
-            $wolve_loyalty = new WolveLoyalty();
+        // Initialize the Wolveloyalty class and set the values
+        if (class_exists('Wolveloyalty')) {
+            $wolve_loyalty = new Wolveloyalty();
 
             if ($option_name === 'wolve_loyalty_api_key') {
                 $wolve_loyalty->setApiKey($value);
@@ -200,12 +200,43 @@ function wolve_loyalty_process_saved_settings($option_name, $old_value, $value)
                 $wolve_loyalty->setCompanyId($value);
             }
 
-            // Add success messages
-            add_settings_error('wolve_loyalty_options', 'settings_saved', 'Settings saved successfully.', 'updated');
-            error_log('Wolve Loyalty Plugin - Settings saved successfully.');
+            // Check if we should auto-connect after saving credentials
+            $api_key = get_option('wolve_loyalty_api_key');
+            $company_id = get_option('wolve_loyalty_company_id');
+            $is_connected = get_option('wolve_loyalty_is_connected');
+            
+            // Check if both credentials exist and value has changed
+            if (!empty($api_key) && !empty($company_id) && $old_value !== $value) {
+                // If already connected, we need to reset and reconnect with new credentials
+                if ($is_connected) {
+                    error_log('Wolve Loyalty Plugin - Credentials changed while connected, resetting connection...');
+                    $wolve_loyalty->setIsConnected(false);
+                }
+                
+                error_log('Wolve Loyalty Plugin - Both credentials present, attempting auto-connect...');
+                
+                // Attempt to connect
+                $response = $wolve_loyalty->connect_and_activate();
+                
+                if ($response && isset($response['success']) && $response['success']) {
+                    $wolve_loyalty->setIsConnected(true);
+                    add_settings_error('wolve_loyalty_options', 'settings_saved', 'Settings saved and connected successfully!', 'updated');
+                    error_log('Wolve Loyalty Plugin - Auto-connect successful.');
+                } else {
+                    // Connection failed - ensure status is set to false
+                    $wolve_loyalty->setIsConnected(false);
+                    $error_message = isset($response['message']) ? $response['message'] : 'Connection failed';
+                    add_settings_error('wolve_loyalty_options', 'settings_saved', 'Settings saved. ' . $error_message, 'error');
+                    error_log('Wolve Loyalty Plugin - Auto-connect failed: ' . $error_message);
+                }
+            } else {
+                // Just saved settings without connection attempt
+                add_settings_error('wolve_loyalty_options', 'settings_saved', 'Settings saved successfully.', 'updated');
+                error_log('Wolve Loyalty Plugin - Settings saved successfully.');
+            }
         } else {
-            add_settings_error('wolve_loyalty_options', 'class_not_found', 'WolveLoyalty class not found.');
-            error_log('Wolve Loyalty Plugin - Save failed: WolveLoyalty class not found.');
+            add_settings_error('wolve_loyalty_options', 'class_not_found', 'Wolveloyalty class not found.');
+            error_log('Wolve Loyalty Plugin - Save failed: Wolveloyalty class not found.');
         }
     }
 }
@@ -224,8 +255,8 @@ add_action('wp_ajax_nopriv_wolve_loyalty_reset', 'wolve_loyalty_handle_reset');
  */
 function wolve_loyalty_handle_connect_and_activate()
 {
-    if (class_exists('WolveLoyalty')) {
-        $wolve_loyalty = new WolveLoyalty();
+    if (class_exists('Wolveloyalty')) {
+        $wolve_loyalty = new Wolveloyalty();
 
         // Capture the API call response
         $response = $wolve_loyalty->connect_and_activate();
@@ -242,8 +273,8 @@ function wolve_loyalty_handle_connect_and_activate()
             wp_send_json_error(array('success' => false, 'message' => $error_message));
         }
     } else {
-        error_log('Wolve Loyalty Plugin - Connect and Activate failed: WolveLoyalty class not found.');
-        wp_send_json_error(array('success' => false, 'message' => 'WolveLoyalty class not found.'));
+        error_log('Wolve Loyalty Plugin - Connect and Activate failed: Wolveloyalty class not found.');
+        wp_send_json_error(array('success' => false, 'message' => 'Wolveloyalty class not found.'));
     }
 }
 
@@ -252,15 +283,15 @@ function wolve_loyalty_handle_connect_and_activate()
  */
 function wolve_loyalty_handle_reset()
 {
-    if (class_exists('WolveLoyalty')) {
-        $wolve_loyalty = new WolveLoyalty();
+    if (class_exists('Wolveloyalty')) {
+        $wolve_loyalty = new Wolveloyalty();
 
         // Capture the API call response
         $response = $wolve_loyalty->setIsConnected(false);
         wp_send_json_success(array('success' => true, 'message' => 'Connection reset successfully.'));
     } else {
-        error_log('Wolve Loyalty Plugin - Reset failed: WolveLoyalty class not found.');
-        wp_send_json_error(array('success' => false, 'message' => 'WolveLoyalty class not found.'));
+        error_log('Wolve Loyalty Plugin - Reset failed: Wolveloyalty class not found.');
+        wp_send_json_error(array('success' => false, 'message' => 'Wolveloyalty class not found.'));
     }
 }
 add_action('wp_ajax_wolve_loyalty_connect_and_activate', 'wolve_loyalty_handle_connect_and_activate');

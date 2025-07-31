@@ -39,7 +39,7 @@ class Wolve_Loyalty_My_Account {
     $html .= '  <div class="benefit-info">';
     $html .= '    <h3>' . sprintf( __( 'Dear %s', 'wolve-loyalty' ), esc_html( $display_name ) ) . '</h3>';
     $html .= '    <p class="member-intro">' .
-              __( 'Hey! Welcome to our loyalty program. You can see all your rewards below (if any). Select a reward to spend it on the checkout page.', 'wolve-loyalty' ) .
+              __( 'Hey! Welcome to our loyalty program. You can see all your rewards below (if any). To use any rewards, please go to the checkout page.', 'wolve-loyalty' ) .
               '</p>';
     $html .= '  </div>';
     $html .= '</div>';
@@ -112,16 +112,18 @@ class Wolve_Loyalty_My_Account {
         $expired = ( isset( $c['status'] ) && $c['status'] === 'EXPIRED' ) ? ' expired' : '';
         $title   = $c['title'] ?? 'Coupon';
         $amount  = $c['amount'] ?? 0;
-        $code    = $c['code'] ?? ( $c['externalId'] ?? '—' );
+        $description = $c['description'] ?? '';
 
         $html .= "<div class='wolve-benefit-box coupon{$expired}'>";
-        $html .= '  <div class="icon-area">🎟️</div>';
+        $html .= '  <div class="icon-area coupon-circle"></div>';
         $html .= '  <div class="benefit-info">';
         $html .= '    <h3>' . esc_html( $title ) . '</h3>';
         $html .= '    <p class="amount">' . ( ( $c['discountType'] ?? 'percentage' ) === 'percentage'
                         ? esc_html( $amount ) . '% off'
                         : esc_html( $amount ) . get_woocommerce_currency_symbol() . ' off' ) . '</p>';
-        $html .= '    <small>Code: ' . esc_html( $code ) . '</small>';
+        if ( $description ) {
+            $html .= '    <small>' . esc_html( $description ) . '</small>';
+        }
         if ( $expired ) {
             $html .= '    <small class="expired-label">Expired</small>';
         }

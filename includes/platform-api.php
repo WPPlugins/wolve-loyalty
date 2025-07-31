@@ -24,22 +24,53 @@ class Wolve_Loyalty_PlatformAPI
     {
         $this->api_key = wolve_loyalty_fetch_stored_api_key();
         $this->company_id = get_option('wolve_loyalty_company_id');
-        $this->base_url = 'https://api.wolve.ai/api/v1';
+        $this->base_url = 'https://api.wolve.ai/api/v1'; //PRODUCTION BRANCH  
     }
 
-    public function create_member($phone_number, $external_id)
+    public function create_member($member_data)
     {
         // Endpoint URL for creating a member
         $api_url = $this->base_url . '/company/member';
 
         // Log the API call
-        error_log('Creating member with phone number: ' . $phone_number);
+        error_log('Creating member with data: ' . print_r($member_data, true));
 
-        // Prepare data for the API request
-        $data = [
-            "phoneNumber" => $phone_number,
-            "externalId" => strval($external_id)
-        ];
+        // Prepare data for the API request - only include non-empty values
+        $data = [];
+        
+        // Required fields
+        if (!empty($member_data['phone_number'])) {
+            $data["phoneNumber"] = $member_data['phone_number'];
+        }
+        if (!empty($member_data['external_id'])) {
+            $data["externalId"] = strval($member_data['external_id']);
+        }
+        
+        // Optional fields
+        if (!empty($member_data['email'])) {
+            $data["email"] = $member_data['email'];
+        }
+        if (!empty($member_data['first_name'])) {
+            $data["firstName"] = $member_data['first_name'];
+        }
+        if (!empty($member_data['last_name'])) {
+            $data["lastName"] = $member_data['last_name'];
+        }
+        if (!empty($member_data['address'])) {
+            $data["address"] = $member_data['address'];
+        }
+        if (!empty($member_data['postal_code'])) {
+            $data["postalCode"] = $member_data['postal_code'];
+        }
+        if (!empty($member_data['country'])) {
+            $data["country"] = $member_data['country'];
+        }
+        if (isset($member_data['accepts_sms'])) {
+            $data["acceptsSms"] = (bool)$member_data['accepts_sms'];
+        }
+        if (isset($member_data['accepts_email'])) {
+            $data["acceptsEmail"] = (bool)$member_data['accepts_email'];
+        }
 
         // Send the request
         $response = wp_remote_post($api_url, [
