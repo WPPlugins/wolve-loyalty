@@ -1,0 +1,1035 @@
+<?php
+// Prevent direct access to the file
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+/**
+ * Enqueue Front-End Scripts and Styles
+ */
+function wolve_loyalty_enqueue_scripts()
+{
+    wp_enqueue_script(
+        'wolve-loyalty-script',
+        plugin_dir_url(__FILE__) . 'js/wolve-loyalty.js',
+        array(),
+        '1.0',
+        true
+    );
+
+    wp_localize_script(
+        'wolve-loyalty-script',
+        'wolveLoyaltyAjax',
+        array(
+            'ajaxurl' => admin_url('admin-ajax.php'),
+            'nonce' => wp_create_nonce('wolve_loyalty_nonce'),
+        )
+    );
+}
+add_action('admin_enqueue_scripts', 'wolve_loyalty_enqueue_scripts');
+
+/**
+ * Add the Wolve Loyalty menu to the WordPress admin
+ */
+add_action('admin_menu', 'wolve_loyalty_menu');
+
+function wolve_loyalty_menu()
+{
+    add_menu_page(
+        'Wolve Loyalty', // Page title
+        'Wolve Loyalty', // Menu title
+        'manage_options', // Capability
+        'wolve-loyalty', // Menu slug
+        'wolve_loyalty_settings_page' // Callback function
+    );
+}
+
+/**
+ * Display the Wolve Loyalty settings page
+ */
+function wolve_loyalty_settings_page()
+{
+    // Unslash and sanitize the 'tab' parameter
+    $tab = isset($_GET['tab']) ? sanitize_text_field(wp_unslash($_GET['tab'])) : 'general';
+    $is_connected = get_option('wolve_loyalty_is_connected', false);
+    ?>
+<div class="wrap">
+    <h1><?php esc_html_e('Wolve Loyalty Settings', 'wolve-loyalty'); ?></h1>
+
+    <?php settings_errors('wolve_loyalty_options'); // This will display the success/error messages ?>
+
+    <h2 class="nav-tab-wrapper">
+        <a href="<?php echo esc_url(add_query_arg(['page' => 'wolve-loyalty', 'tab' => 'general'])); ?>"
+            class="nav-tab <?php echo esc_attr($tab === 'general' ? 'nav-tab-active' : ''); ?>">
+            <?php esc_html_e('General Settings', 'woocommerce'); ?>
+        </a>
+        <a href="<?php echo esc_url(add_query_arg(['page' => 'wolve-loyalty', 'tab' => 'connect-and-activate'])); ?>"
+            class="nav-tab <?php echo esc_attr($tab === 'connect-and-activate' ? 'nav-tab-active' : ''); ?>">
+            <?php esc_html_e('Connect and Activate', 'woocommerce'); ?>
+        </a>
+        <a href="<?php echo esc_url(add_query_arg(['page' => 'wolve-loyalty', 'tab' => 'signup-form'])); ?>"
+            class="nav-tab <?php echo esc_attr($tab === 'signup-form' ? 'nav-tab-active' : ''); ?>">
+            <?php esc_html_e('Signup Form', 'wolve-loyalty'); ?>
+        </a>
+        <a href="<?php echo esc_url(add_query_arg(['page' => 'wolve-loyalty', 'tab' => 'my-page'])); ?>"
+            class="nav-tab <?php echo esc_attr($tab === 'my-page' ? 'nav-tab-active' : ''); ?>">
+            <?php esc_html_e('My Page', 'wolve-loyalty'); ?>
+        </a>
+    </h2>
+    <?php
+        if ($tab === 'general') {
+            ?>
+    <form method="post" action="options.php">
+        <?php
+                settings_fields('wolve_loyalty_options');
+                do_settings_sections('wolve-loyalty');
+                ?>
+        <div style="margin-top: 20px;">
+            <?php submit_button(); ?>
+            <div style="margin: 10px 0;">
+                <h3 style="margin: 0;">Are you missing credentials?</h3>
+                <p>You can find them inside Wolve, on integrations.</p>
+            </div>
+            <a href="https://app.wolve.ai" target="_blank" class="button button-primary">Open Wolve Dashboard</a>
+        </div>
+    </form>
+    <?php
+        } elseif ($tab === 'connect-and-activate') {
+            ?>
+
+    <div id="wolve-loyalty-activation" style="margin-top: 20px;">
+        <?php if ($is_connected): ?>
+        <button id="wolve-loyalty-connect" class="button button-secondary" disabled>
+            <?php esc_html_e('Connected', 'wolve-loyalty'); ?> <span style="color:green;">&#10004;</span>
+        </button>
+
+        <?php else: ?>
+        <button id="wolve-loyalty-connect" class="button button-primary">
+            <?php esc_html_e('Connect and Activate', 'wolve-loyalty'); ?>
+        </button>
+
+        <?php endif; ?>
+        <button id="wolve-loyalty-reset" class="button button-secondary"
+            style="display:<?php echo esc_attr($is_connected ? 'inline-block' : 'none'); ?>;">
+            <?php esc_html_e('Reset Connection', 'wolve-loyalty'); ?>
+        </button>
+    </div>
+
+    <div id="wolve-loyalty-message"
+        style="display:<?php echo esc_attr($is_connected ? 'block' : 'none'); ?>; margin-top: 20px;">
+    </div>
+
+    <?php
+        } elseif ($tab === 'signup-form') {
+            // Handle form submission for signup defaults and colors
+            if (isset($_POST['wolve_signup_nonce']) && wp_verify_nonce($_POST['wolve_signup_nonce'], 'save_wolve_signup')) {
+                // Save signup defaults
+                if (isset($_POST['wolve_loyalty_signup_defaults'])) {
+                    error_log('POST data received: ' . print_r($_POST['wolve_loyalty_signup_defaults'], true));
+                    $sanitized = wolve_loyalty_sanitize_signup_defaults($_POST['wolve_loyalty_signup_defaults']);
+                    error_log('Sanitized data to save: ' . print_r($sanitized, true));
+                    update_option('wolve_loyalty_signup_defaults', $sanitized);
+                    
+                    // Verify what was actually saved
+                    $saved = get_option('wolve_loyalty_signup_defaults');
+                    error_log('Data retrieved after save: ' . print_r($saved, true));
+                }
+                
+                // Save colors
+                $color_fields = [
+                    'wolve_bg_dark'     => '#ffffff',  // Form background default
+                    'wolve_text_main'   => '#000000',  // Labels/title default
+                    'wolve_input_bg'    => '#ffffff',  // Input background default
+                    'wolve_accent_mint' => '#3de2c0',  // Button default
+                    'wolve_accent_gold' => '#d4af37',  // Button hover default
+                    'wolve_consent_text' => '#666666', // Marketing consent text default
+                ];
+                
+                foreach ($color_fields as $option => $default) {
+                    if (isset($_POST[$option])) {
+                        update_option($option, sanitize_text_field(wp_unslash($_POST[$option])));
+                    }
+                }
+                
+                add_settings_error('wolve_loyalty_signup', 'settings_updated', 
+                    __('Settings saved successfully.', 'wolve-loyalty'), 'updated');
+            }
+            ?>
+    <?php settings_errors('wolve_loyalty_signup'); ?>
+    <form method="post">
+        <?php wp_nonce_field('save_wolve_signup', 'wolve_signup_nonce'); ?>
+        <?php
+            // Render the form configuration directly
+            wolve_loyalty_signup_defaults_callback();
+        ?>
+    </form>
+    
+    <div style="margin-top: 40px; padding: 20px; background: #f9f9f9; border: 1px solid #ddd; border-radius: 4px;">
+        <h2><?php esc_html_e('How to Use the Signup Form', 'wolve-loyalty'); ?></h2>
+        
+        <h3><?php esc_html_e('Basic Usage', 'wolve-loyalty'); ?></h3>
+        <p><?php esc_html_e('Add this shortcode to any page or post:', 'wolve-loyalty'); ?></p>
+        <code style="display: block; padding: 10px; background: #fff; margin: 10px 0;">[wolve_loyalty_signup]</code>
+        
+        <h3><?php esc_html_e('Shortcode Examples', 'wolve-loyalty'); ?></h3>
+        
+        <div style="margin: 15px 0;">
+            <strong><?php esc_html_e('Minimal Form (Phone Only):', 'wolve-loyalty'); ?></strong>
+            <code style="display: block; padding: 10px; background: #fff; margin: 5px 0;">[wolve_loyalty_signup show_fields="phone_number" button_text="Quick Signup"]</code>
+        </div>
+        
+        <div style="margin: 15px 0;">
+            <strong><?php esc_html_e('Full Contact Form:', 'wolve-loyalty'); ?></strong>
+            <code style="display: block; padding: 10px; background: #fff; margin: 5px 0;">[wolve_loyalty_signup show_fields="phone_number,email,first_name,last_name,address,postal_code,country" required_fields="phone_number,email"]</code>
+        </div>
+        
+        <div style="margin: 15px 0;">
+            <strong><?php esc_html_e('With Custom Messages:', 'wolve-loyalty'); ?></strong>
+            <code style="display: block; padding: 10px; background: #fff; margin: 5px 0;">[wolve_loyalty_signup form_title="Join Our Club" form_description="Get exclusive offers!" success_message="Welcome aboard!" redirect_url="/thank-you"]</code>
+        </div>
+        
+        <h3><?php esc_html_e('Available Attributes', 'wolve-loyalty'); ?></h3>
+        <table class="wp-list-table widefat fixed striped">
+            <thead>
+                <tr>
+                    <th><?php esc_html_e('Attribute', 'wolve-loyalty'); ?></th>
+                    <th><?php esc_html_e('Description', 'wolve-loyalty'); ?></th>
+                    <th><?php esc_html_e('Example', 'wolve-loyalty'); ?></th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code>show_fields</code></td>
+                    <td><?php esc_html_e('Comma-separated list of fields to display', 'wolve-loyalty'); ?></td>
+                    <td><code>"phone_number,email,first_name"</code></td>
+                </tr>
+                <tr>
+                    <td><code>required_fields</code></td>
+                    <td><?php esc_html_e('Comma-separated list of required fields', 'wolve-loyalty'); ?></td>
+                    <td><code>"phone_number,email"</code></td>
+                </tr>
+                <tr>
+                    <td><code>form_title</code></td>
+                    <td><?php esc_html_e('Title displayed above the form', 'wolve-loyalty'); ?></td>
+                    <td><code>"Join Our Loyalty Program"</code></td>
+                </tr>
+                <tr>
+                    <td><code>form_description</code></td>
+                    <td><?php esc_html_e('Description text below the title', 'wolve-loyalty'); ?></td>
+                    <td><code>"Sign up to earn rewards!"</code></td>
+                </tr>
+                <tr>
+                    <td><code>button_text</code></td>
+                    <td><?php esc_html_e('Submit button text', 'wolve-loyalty'); ?></td>
+                    <td><code>"Sign Me Up"</code></td>
+                </tr>
+                <tr>
+                    <td><code>success_message</code></td>
+                    <td><?php esc_html_e('Message shown after successful signup', 'wolve-loyalty'); ?></td>
+                    <td><code>"Thank you for joining!"</code></td>
+                </tr>
+                <tr>
+                    <td><code>redirect_url</code></td>
+                    <td><?php esc_html_e('URL to redirect after success (optional)', 'wolve-loyalty'); ?></td>
+                    <td><code>"/welcome"</code></td>
+                </tr>
+            </tbody>
+        </table>
+        
+        <h3><?php esc_html_e('Available Fields', 'wolve-loyalty'); ?></h3>
+        <p><code>phone_number</code> (always required), <code>email</code>, <code>first_name</code>, <code>last_name</code>, <code>address</code>, <code>postal_code</code>, <code>country</code>, <code>accepts_sms</code>, <code>accepts_email</code></p>
+    </div>
+    
+    <?php
+        } elseif ($tab === 'my-page') {
+            ?>
+    <?php 
+    // Handle combined save for welcome message and colors
+    if (isset($_POST['wolve_mypage_nonce']) && wp_verify_nonce($_POST['wolve_mypage_nonce'], 'save_wolve_mypage')) {
+        $success_messages = [];
+        
+        // Save welcome message
+        if (isset($_POST['wolve_loyalty_welcome_message'])) {
+            update_option('wolve_loyalty_welcome_message', sanitize_textarea_field(wp_unslash($_POST['wolve_loyalty_welcome_message'])));
+            $success_messages[] = __('Welcome message updated', 'wolve-loyalty');
+        }
+        
+        // Save greeting format
+        if (isset($_POST['wolve_loyalty_greeting_format'])) {
+            update_option('wolve_loyalty_greeting_format', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_greeting_format'])));
+            $success_messages[] = __('Greeting format updated', 'wolve-loyalty');
+        }
+        
+        // Save colors
+        $color_fields = [
+            'wolve_bg_dark'     => '#333333',
+            'wolve_text_main'   => '#ffffff',
+            'wolve_accent_mint' => '#3de2c0',
+            'wolve_accent_gold' => '#d4af37',
+        ];
+        
+        $colors_updated = false;
+        foreach ($color_fields as $option => $default) {
+            if (isset($_POST[$option])) {
+                update_option($option, sanitize_text_field(wp_unslash($_POST[$option])));
+                $colors_updated = true;
+            }
+        }
+        
+        if ($colors_updated) {
+            $success_messages[] = __('Colors updated', 'wolve-loyalty');
+        }
+        
+        if (!empty($success_messages)) {
+            add_settings_error('wolve_loyalty_mypage', 'settings_updated', 
+                __('Settings saved successfully.', 'wolve-loyalty'), 'updated');
+        }
+    }
+    
+    // Get current values
+    $default_welcome = __('Hey! Welcome to our loyalty program. You can see all your rewards below (if any). To use any rewards, please go to the checkout page.', 'wolve-loyalty');
+    $welcome_message = get_option('wolve_loyalty_welcome_message', $default_welcome);
+    
+    $default_greeting = __('Kjære %navn', 'wolve-loyalty');
+    $greeting_format = get_option('wolve_loyalty_greeting_format', $default_greeting);
+    
+    $bg   = get_option('wolve_bg_dark',    '#333333');
+    $text = get_option('wolve_text_main',  '#ffffff');
+    $mint = get_option('wolve_accent_mint','#3de2c0');
+    $gold = get_option('wolve_accent_gold','#d4af37');
+    ?>
+    
+    <form method="post">
+        <?php wp_nonce_field('save_wolve_mypage', 'wolve_mypage_nonce'); ?>
+        
+        <div style="margin-top: 20px; position: relative; max-width: 825px;">
+            <div style="position: absolute; top: 0; right: 0;">
+                <?php submit_button(__('Save Changes', 'wolve-loyalty'), 'primary', 'submit', false); ?>
+            </div>
+            
+            <h2 style="margin-top: 0; margin-right: 150px;"><?php esc_html_e('Account Page Settings', 'wolve-loyalty'); ?></h2>
+            <?php settings_errors('wolve_loyalty_mypage'); ?>
+            
+            <table class="form-table">
+                <tbody>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_greeting_format"><?php esc_html_e('Greeting Format', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text" 
+                                   id="wolve_loyalty_greeting_format" 
+                                   name="wolve_loyalty_greeting_format" 
+                                   value="<?php echo esc_attr($greeting_format); ?>"
+                                   style="width: 100%; max-width: 300px;">
+                            <p class="description">
+                                <?php esc_html_e('Format for the greeting. Use %navn (Norwegian) or %name (English) where the name should appear. Examples: "Kjære %navn", "Hei %navn", "Dear %name", "Hello %name"', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_welcome_message"><?php esc_html_e('Welcome Message', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <textarea id="wolve_loyalty_welcome_message" 
+                                      name="wolve_loyalty_welcome_message" 
+                                      rows="4" 
+                                      cols="60" 
+                                      style="width: 100%; max-width: 600px;"><?php echo esc_textarea($welcome_message); ?></textarea>
+                            <p class="description">
+                                <?php esc_html_e('This message appears at the top of the loyalty rewards section in the customer account page.', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            
+            <hr style="margin: 30px 0;">
+            
+            <h2><?php esc_html_e('Color Settings', 'wolve-loyalty'); ?></h2>
+            
+            <table class="form-table">
+                <tbody>
+                    <tr>
+                        <th scope="row"><label for="wolve_bg_dark"><?php esc_html_e('Card Background', 'wolve-loyalty'); ?></label></th>
+                        <td><input type="text" id="wolve_bg_dark" name="wolve_bg_dark" class="wolve-color-field" data-css-var="--wolve-bg-dark" value="<?php echo esc_attr($bg); ?>" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="wolve_text_main"><?php esc_html_e('Main Text', 'wolve-loyalty'); ?></label></th>
+                        <td><input type="text" id="wolve_text_main" name="wolve_text_main" class="wolve-color-field" data-css-var="--wolve-text-main" value="<?php echo esc_attr($text); ?>" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="wolve_accent_mint"><?php esc_html_e('Tier / Points Accent (Mint)', 'wolve-loyalty'); ?></label></th>
+                        <td><input type="text" id="wolve_accent_mint" name="wolve_accent_mint" class="wolve-color-field" data-css-var="--wolve-accent-mint" value="<?php echo esc_attr($mint); ?>" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="wolve_accent_gold"><?php esc_html_e('Coupon Accent (Gold)', 'wolve-loyalty'); ?></label></th>
+                        <td><input type="text" id="wolve_accent_gold" name="wolve_accent_gold" class="wolve-color-field" data-css-var="--wolve-accent-gold" value="<?php echo esc_attr($gold); ?>" /></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </form>
+    
+    <?php
+        }
+        ?>
+</div>
+<?php
+}
+
+
+/**
+ * Register settings and add settings fields
+ */
+add_action('admin_init', 'wolve_loyalty_settings');
+
+function wolve_loyalty_settings()
+{
+    // General tab settings
+    register_setting('wolve_loyalty_options', 'wolve_loyalty_api_key', 'sanitize_text_field');
+    register_setting('wolve_loyalty_options', 'wolve_loyalty_company_id', 'sanitize_text_field');
+    register_setting('wolve_loyalty_options', 'wolve_loyalty_require_phone_field', 'absint');
+    
+    // Signup form tab settings - handled manually, not through Settings API
+    // register_setting('wolve_loyalty_signup_options', 'wolve_loyalty_signup_defaults', 'wolve_loyalty_sanitize_signup_defaults');
+
+    // General tab section
+    add_settings_section(
+        'wolve_loyalty_main_section',
+        'Main Settings',
+        null,
+        'wolve-loyalty'
+    );
+    
+    // Signup form tab - rendered directly without settings sections
+
+    add_settings_field(
+        'wolve_loyalty_company_id',
+        'Company ID',
+        'wolve_loyalty_company_id_callback',
+        'wolve-loyalty',
+        'wolve_loyalty_main_section'
+    );
+    add_settings_field(
+        'wolve_loyalty_api_key',
+        'API Key',
+        'wolve_loyalty_api_key_callback',
+        'wolve-loyalty',
+        'wolve_loyalty_main_section'
+    );
+    add_settings_field(
+        'wolve_loyalty_require_phone_field',
+        'Require Phone Number on Registration',
+        'wolve_loyalty_require_phone_field_callback',
+        'wolve-loyalty',
+        'wolve_loyalty_main_section'
+    );
+}
+
+// Callbacks for displaying fields
+function wolve_loyalty_api_key_callback()
+{
+    $api_key = get_option('wolve_loyalty_api_key');
+    echo "<input type='text' name='wolve_loyalty_api_key' value='" . esc_attr($api_key) . "' />";
+}
+
+function wolve_loyalty_company_id_callback()
+{
+    $company_id = get_option('wolve_loyalty_company_id');
+    echo "<input type='text' name='wolve_loyalty_company_id' value='" . esc_attr($company_id) . "' />";
+}
+
+function wolve_loyalty_require_phone_field_callback()
+{
+    $option = get_option('wolve_loyalty_require_phone_field');
+    echo "<input type='checkbox' name='wolve_loyalty_require_phone_field' value='1' " . checked(1, $option, false) . " /> Enable phone number field on registration";
+}
+
+function wolve_loyalty_sanitize_signup_defaults($input)
+{
+    $sanitized = [];
+    
+    // Process show_fields array
+    if (isset($input['show_fields']) && is_array($input['show_fields'])) {
+        // Always include phone_number
+        $show_fields = array_unique(array_merge(['phone_number'], $input['show_fields']));
+        $sanitized['show_fields'] = implode(',', array_map('sanitize_text_field', $show_fields));
+    } else {
+        // Only default to phone_number if no fields are selected
+        $sanitized['show_fields'] = 'phone_number';
+    }
+    
+    // Process required_fields array
+    if (isset($input['required_fields']) && is_array($input['required_fields'])) {
+        // Always include phone_number as required
+        $required_fields = array_unique(array_merge(['phone_number'], $input['required_fields']));
+        $sanitized['required_fields'] = implode(',', array_map('sanitize_text_field', $required_fields));
+    } else {
+        // Only phone_number is required by default
+        $sanitized['required_fields'] = 'phone_number';
+    }
+    
+    // Sanitize text fields
+    $sanitized['form_title'] = isset($input['form_title']) ? sanitize_text_field($input['form_title']) : 'Join Our Loyalty Program';
+    $sanitized['form_description'] = isset($input['form_description']) ? sanitize_textarea_field($input['form_description']) : '';
+    $sanitized['button_text'] = isset($input['button_text']) ? sanitize_text_field($input['button_text']) : 'Join Loyalty Program';
+    $sanitized['success_message'] = isset($input['success_message']) ? sanitize_text_field($input['success_message']) : 'Thank you for joining our loyalty program!';
+    $sanitized['marketing_consent_notice'] = isset($input['marketing_consent_notice']) ? sanitize_textarea_field($input['marketing_consent_notice']) : 'By joining this program you accept our marketing conditions, and will receive offers on email and SMS';
+    
+    return $sanitized;
+}
+
+function wolve_loyalty_signup_defaults_callback()
+{
+    $defaults = get_option('wolve_loyalty_signup_defaults', [
+        'show_fields' => 'phone_number,email,first_name,last_name',
+        'required_fields' => 'phone_number',
+        'button_text' => 'Bli medlem',
+        'success_message' => 'Takk for at du ble medlem i vår kundeklubb!',
+        'form_title' => 'Bli med i vår kundeklubb',
+        'form_description' => '',
+        'marketing_consent_notice' => 'Ved å bli medlem aksepterer du våre markedsføringsbetingelser, og vil motta tilbud på e-post og SMS'
+    ]);
+    
+    error_log('Form display - retrieved defaults: ' . print_r($defaults, true));
+    
+    $available_fields = [
+        'phone_number' => 'Phone Number (Always Required)',
+        'email' => 'Email Address',
+        'first_name' => 'First Name',
+        'last_name' => 'Last Name',
+        'address' => 'Street Address',
+        'postal_code' => 'Postal Code',
+        'country' => 'Country'
+    ];
+    
+    $show_fields = explode(',', $defaults['show_fields']);
+    $required_fields = explode(',', $defaults['required_fields']);
+    ?>
+    <div style="border: 1px solid #ccc; padding: 15px; background: #f9f9f9; margin: 10px 0; position: relative;">
+        <div style="position: absolute; top: 15px; right: 15px;">
+            <?php submit_button(__('Save Changes', 'wolve-loyalty'), 'primary', 'submit', false); ?>
+        </div>
+        <h2 style="margin-top: 0; margin-right: 150px;"><?php esc_html_e('Default Form Configuration', 'wolve-loyalty'); ?></h2>
+        <p style="color: #666; margin-bottom: 20px;"><?php esc_html_e('Configure the default settings for your signup forms. These can be overridden using shortcode attributes.', 'wolve-loyalty'); ?></p>
+        
+        <div style="display: flex; flex-wrap: wrap; gap: 30px; margin-bottom: 20px;">
+            <div style="flex: 1; min-width: 280px;">
+                <h3 style="margin-top: 0;"><?php esc_html_e('Default Visible Fields', 'wolve-loyalty'); ?></h3>
+                <p style="color: #666; font-size: 12px;">Select which fields should be visible by default in the signup form:</p>
+                <!-- Hidden placeholder to ensure array exists in POST -->
+                <input type="hidden" name="wolve_loyalty_signup_defaults[_placeholder]" value="1">
+                <!-- Hidden field to ensure phone_number is always included -->
+                <input type="hidden" name="wolve_loyalty_signup_defaults[show_fields][]" value="phone_number">
+                <!-- Phone number is always visible -->
+                <label style="display: block; margin: 5px 0; opacity: 0.7;">
+                    <input type="checkbox" checked disabled style="margin-right: 5px;">
+                    <?php echo esc_html($available_fields['phone_number']); ?>
+                </label>
+                <?php foreach ($available_fields as $field => $label): ?>
+                    <?php if ($field === 'phone_number') continue; // Skip phone_number ?>
+                    <label style="display: block; margin: 5px 0;">
+                        <input type="checkbox" 
+                               name="wolve_loyalty_signup_defaults[show_fields][]" 
+                               value="<?php echo esc_attr($field); ?>"
+                               <?php checked(in_array($field, $show_fields)); ?>>
+                        <?php echo esc_html($label); ?>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+            
+            <div style="flex: 1; min-width: 280px;">
+                <h3 style="margin-top: 0;"><?php esc_html_e('Default Required Fields', 'wolve-loyalty'); ?></h3>
+                <p style="color: #666; font-size: 12px;">Select which fields should be required by default:</p>
+                <!-- Hidden field to ensure phone_number is always required -->
+                <input type="hidden" name="wolve_loyalty_signup_defaults[required_fields][]" value="phone_number">
+                <!-- Phone number is always required -->
+                <label style="display: block; margin: 5px 0; opacity: 0.7;">
+                    <input type="checkbox" checked disabled style="margin-right: 5px;">
+                    <?php echo esc_html($available_fields['phone_number']); ?>
+                </label>
+                <?php foreach ($available_fields as $field => $label): ?>
+                    <?php if ($field === 'phone_number') continue; // Skip phone_number ?>
+                    <label style="display: block; margin: 5px 0;">
+                        <input type="checkbox" 
+                               name="wolve_loyalty_signup_defaults[required_fields][]" 
+                               value="<?php echo esc_attr($field); ?>"
+                               <?php checked(in_array($field, $required_fields)); ?>>
+                        <?php echo esc_html($label); ?>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        
+        <div style="display: flex; flex-wrap: wrap; gap: 30px; margin-top: 20px;">
+            <div style="flex: 1; min-width: 300px;">
+                <h3 style="margin-top: 0;"><?php esc_html_e('Default Text Settings', 'wolve-loyalty'); ?></h3>
+                <div style="margin-bottom: 15px;">
+                    <label for="form_title" style="display: block; margin-bottom: 5px; font-weight: 600;"><?php esc_html_e('Form Title', 'wolve-loyalty'); ?></label>
+                    <input type="text" id="form_title" name="wolve_loyalty_signup_defaults[form_title]" 
+                           value="<?php echo esc_attr($defaults['form_title']); ?>" style="width: 100%; padding: 5px;">
+                </div>
+                <div style="margin-bottom: 15px;">
+                    <label for="form_description" style="display: block; margin-bottom: 5px; font-weight: 600;"><?php esc_html_e('Form Description', 'wolve-loyalty'); ?></label>
+                    <textarea id="form_description" name="wolve_loyalty_signup_defaults[form_description]" 
+                              style="width: 100%; padding: 5px;" rows="3"><?php echo esc_textarea($defaults['form_description']); ?></textarea>
+                </div>
+                <div style="margin-bottom: 15px;">
+                    <label for="button_text" style="display: block; margin-bottom: 5px; font-weight: 600;"><?php esc_html_e('Button Text', 'wolve-loyalty'); ?></label>
+                    <input type="text" id="button_text" name="wolve_loyalty_signup_defaults[button_text]" 
+                           value="<?php echo esc_attr($defaults['button_text']); ?>" style="width: 100%; padding: 5px;">
+                </div>
+                <div style="margin-bottom: 15px;">
+                    <label for="success_message" style="display: block; margin-bottom: 5px; font-weight: 600;"><?php esc_html_e('Success Message', 'wolve-loyalty'); ?></label>
+                    <input type="text" id="success_message" name="wolve_loyalty_signup_defaults[success_message]" 
+                           value="<?php echo esc_attr($defaults['success_message']); ?>" style="width: 100%; padding: 5px;">
+                </div>
+                <div style="margin-bottom: 15px;">
+                    <label for="marketing_consent_notice" style="display: block; margin-bottom: 5px; font-weight: 600;"><?php esc_html_e('Marketing Consent Notice', 'wolve-loyalty'); ?></label>
+                    <textarea id="marketing_consent_notice" name="wolve_loyalty_signup_defaults[marketing_consent_notice]" 
+                              style="width: 100%; padding: 5px;" rows="2"><?php echo esc_textarea($defaults['marketing_consent_notice']); ?></textarea>
+                    <p style="color: #666; font-size: 11px; margin-top: 5px;"><?php esc_html_e('This text appears above the submit button to inform users about marketing consent.', 'wolve-loyalty'); ?></p>
+                </div>
+            </div>
+            
+            <div style="flex: 1; min-width: 300px;">
+                <h3 style="margin-top: 0;"><?php esc_html_e('Generated Shortcode', 'wolve-loyalty'); ?></h3>
+                <p style="color: #666; font-size: 12px; margin-bottom: 10px;"><?php esc_html_e('Copy this shortcode based on your current selections:', 'wolve-loyalty'); ?></p>
+                <div id="shortcode-preview" style="background: #fff; border: 1px solid #ddd; padding: 15px; font-family: monospace; font-size: 13px; line-height: 1.5; word-break: break-all;">
+                    [wolve_loyalty_signup]
+                </div>
+                <button type="button" id="copy-shortcode" class="button button-secondary" style="margin-top: 10px;">
+                    <?php esc_html_e('Copy Shortcode', 'wolve-loyalty'); ?>
+                </button>
+            </div>
+        </div>
+        
+        <hr style="margin: 30px 0;">
+        
+        <h3><?php esc_html_e('Signup Form Colors', 'wolve-loyalty'); ?></h3>
+        <p style="color: #666; font-size: 12px; margin-bottom: 20px;"><?php esc_html_e('Customize the colors of your signup form elements.', 'wolve-loyalty'); ?></p>
+        
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px;">
+            <div>
+                <label for="wolve_bg_dark" style="display: block; margin-bottom: 5px; font-weight: 600;">
+                    <?php esc_html_e('Form Background', 'wolve-loyalty'); ?>
+                </label>
+                <input type="text" id="wolve_bg_dark" name="wolve_bg_dark" 
+                       class="wolve-color-field" data-css-var="--wolve-bg-dark" 
+                       value="<?php echo esc_attr(get_option('wolve_bg_dark', '#ffffff')); ?>" />
+                <p class="description" style="margin-top: 5px; font-size: 11px;">
+                    <?php esc_html_e('Background color of the signup form container', 'wolve-loyalty'); ?>
+                </p>
+            </div>
+            
+            <div>
+                <label for="wolve_text_main" style="display: block; margin-bottom: 5px; font-weight: 600;">
+                    <?php esc_html_e('Form Labels & Title', 'wolve-loyalty'); ?>
+                </label>
+                <input type="text" id="wolve_text_main" name="wolve_text_main" 
+                       class="wolve-color-field" data-css-var="--wolve-text-main" 
+                       value="<?php echo esc_attr(get_option('wolve_text_main', '#000000')); ?>" />
+                <p class="description" style="margin-top: 5px; font-size: 11px;">
+                    <?php esc_html_e('Color for form title and field labels', 'wolve-loyalty'); ?>
+                </p>
+            </div>
+            
+            <div>
+                <label for="wolve_input_bg" style="display: block; margin-bottom: 5px; font-weight: 600;">
+                    <?php esc_html_e('Input Field Background', 'wolve-loyalty'); ?>
+                </label>
+                <input type="text" id="wolve_input_bg" name="wolve_input_bg" 
+                       class="wolve-color-field" data-css-var="--wolve-input-bg" 
+                       value="<?php echo esc_attr(get_option('wolve_input_bg', '#ffffff')); ?>" />
+                <p class="description" style="margin-top: 5px; font-size: 11px;">
+                    <?php esc_html_e('Background color of input fields', 'wolve-loyalty'); ?>
+                </p>
+            </div>
+            
+            <div>
+                <label for="wolve_accent_mint" style="display: block; margin-bottom: 5px; font-weight: 600;">
+                    <?php esc_html_e('Submit Button', 'wolve-loyalty'); ?>
+                </label>
+                <input type="text" id="wolve_accent_mint" name="wolve_accent_mint" 
+                       class="wolve-color-field" data-css-var="--wolve-accent-mint" 
+                       value="<?php echo esc_attr(get_option('wolve_accent_mint', '#3de2c0')); ?>" />
+                <p class="description" style="margin-top: 5px; font-size: 11px;">
+                    <?php esc_html_e('Background color of the submit button', 'wolve-loyalty'); ?>
+                </p>
+            </div>
+            
+            <div>
+                <label for="wolve_accent_gold" style="display: block; margin-bottom: 5px; font-weight: 600;">
+                    <?php esc_html_e('Button Hover', 'wolve-loyalty'); ?>
+                </label>
+                <input type="text" id="wolve_accent_gold" name="wolve_accent_gold" 
+                       class="wolve-color-field" data-css-var="--wolve-accent-gold" 
+                       value="<?php echo esc_attr(get_option('wolve_accent_gold', '#d4af37')); ?>" />
+                <p class="description" style="margin-top: 5px; font-size: 11px;">
+                    <?php esc_html_e('Hover state color for the submit button', 'wolve-loyalty'); ?>
+                </p>
+            </div>
+            
+            <div>
+                <label for="wolve_consent_text" style="display: block; margin-bottom: 5px; font-weight: 600;">
+                    <?php esc_html_e('Marketing Consent Text', 'wolve-loyalty'); ?>
+                </label>
+                <input type="text" id="wolve_consent_text" name="wolve_consent_text" 
+                       class="wolve-color-field" data-css-var="--wolve-consent-text" 
+                       value="<?php echo esc_attr(get_option('wolve_consent_text', '#666666')); ?>" />
+                <p class="description" style="margin-top: 5px; font-size: 11px;">
+                    <?php esc_html_e('Color for the marketing consent notice text', 'wolve-loyalty'); ?>
+                </p>
+            </div>
+        </div>
+        
+        <p style="color: #666; font-size: 12px; margin-top: 15px;">
+            <strong>Note:</strong> These are default settings. Individual forms can override these using shortcode attributes.
+        </p>
+    </div>
+    
+    <script type="text/javascript">
+    jQuery(document).ready(function($) {
+        function updateShortcodePreview() {
+            var shortcode = '[wolve_loyalty_signup';
+            var hasParams = false;
+            
+            // Get visible fields
+            var visibleFields = [];
+            $('input[name="wolve_loyalty_signup_defaults[show_fields][]"]:checked').each(function() {
+                visibleFields.push($(this).val());
+            });
+            if (visibleFields.length > 0 && visibleFields.join(',') !== 'phone_number,email,first_name,last_name') {
+                shortcode += ' show_fields="' + visibleFields.join(',') + '"';
+                hasParams = true;
+            }
+            
+            // Get required fields
+            var requiredFields = [];
+            $('input[name="wolve_loyalty_signup_defaults[required_fields][]"]:checked').each(function() {
+                requiredFields.push($(this).val());
+            });
+            if (requiredFields.length > 0 && requiredFields.join(',') !== 'phone_number') {
+                shortcode += ' required_fields="' + requiredFields.join(',') + '"';
+                hasParams = true;
+            }
+            
+            // Get text settings
+            var formTitle = $('#form_title').val();
+            if (formTitle && formTitle !== 'Join Our Loyalty Program') {
+                shortcode += ' form_title="' + formTitle.replace(/"/g, '&quot;') + '"';
+                hasParams = true;
+            }
+            
+            var formDescription = $('#form_description').val();
+            if (formDescription) {
+                shortcode += ' form_description="' + formDescription.replace(/"/g, '&quot;') + '"';
+                hasParams = true;
+            }
+            
+            var buttonText = $('#button_text').val();
+            if (buttonText && buttonText !== 'Join Loyalty Program') {
+                shortcode += ' button_text="' + buttonText.replace(/"/g, '&quot;') + '"';
+                hasParams = true;
+            }
+            
+            var successMessage = $('#success_message').val();
+            if (successMessage && successMessage !== 'Thank you for joining our loyalty program!') {
+                shortcode += ' success_message="' + successMessage.replace(/"/g, '&quot;') + '"';
+                hasParams = true;
+            }
+            
+            shortcode += ']';
+            
+            $('#shortcode-preview').text(shortcode);
+        }
+        
+        // Update on any change
+        $('input[name="wolve_loyalty_signup_defaults[show_fields][]"], input[name="wolve_loyalty_signup_defaults[required_fields][]"]').on('change', updateShortcodePreview);
+        $('#form_title, #form_description, #button_text, #success_message').on('input', updateShortcodePreview);
+        
+        // Copy to clipboard functionality
+        $('#copy-shortcode').on('click', function() {
+            var shortcode = $('#shortcode-preview').text();
+            var tempInput = $('<textarea>');
+            $('body').append(tempInput);
+            tempInput.val(shortcode).select();
+            document.execCommand('copy');
+            tempInput.remove();
+            
+            // Visual feedback
+            var originalText = $(this).text();
+            $(this).text('Copied!');
+            setTimeout(function() {
+                $('#copy-shortcode').text(originalText);
+            }, 2000);
+        });
+        
+        // Initial update
+        updateShortcodePreview();
+        
+        // Initialize color pickers
+        $('.wolve-color-field').wpColorPicker();
+    });
+    </script>
+    <?php
+}
+
+/**
+ * Process the saved settings
+ */
+function wolve_loyalty_process_saved_settings($option_name, $old_value, $value)
+{
+    // Check if the option name is relevant
+    if ($option_name === 'wolve_loyalty_api_key' || $option_name === 'wolve_loyalty_company_id') {
+        // Log the updated value
+        error_log("Wolve Loyalty Plugin - $option_name updated to: $value");
+
+        // Initialize the Wolveloyalty class and set the values
+        if (class_exists('Wolveloyalty')) {
+            $wolve_loyalty = new Wolveloyalty();
+
+            if ($option_name === 'wolve_loyalty_api_key') {
+                $wolve_loyalty->setApiKey($value);
+            } elseif ($option_name === 'wolve_loyalty_company_id') {
+                $wolve_loyalty->setCompanyId($value);
+            }
+
+            // Check if we should auto-connect after saving credentials
+            $api_key = get_option('wolve_loyalty_api_key');
+            $company_id = get_option('wolve_loyalty_company_id');
+            $is_connected = get_option('wolve_loyalty_is_connected');
+            
+            // Check if both credentials exist and value has changed
+            if (!empty($api_key) && !empty($company_id) && $old_value !== $value) {
+                // If already connected, we need to reset and reconnect with new credentials
+                if ($is_connected) {
+                    error_log('Wolve Loyalty Plugin - Credentials changed while connected, resetting connection...');
+                    $wolve_loyalty->setIsConnected(false);
+                }
+                
+                error_log('Wolve Loyalty Plugin - Both credentials present, attempting auto-connect...');
+                
+                // Attempt to connect
+                $response = $wolve_loyalty->connect_and_activate();
+                
+                if ($response && isset($response['success']) && $response['success']) {
+                    $wolve_loyalty->setIsConnected(true);
+                    add_settings_error('wolve_loyalty_options', 'settings_saved', 'Settings saved and connected successfully!', 'updated');
+                    error_log('Wolve Loyalty Plugin - Auto-connect successful.');
+                } else {
+                    // Connection failed - ensure status is set to false
+                    $wolve_loyalty->setIsConnected(false);
+                    $error_message = isset($response['message']) ? $response['message'] : 'Connection failed';
+                    add_settings_error('wolve_loyalty_options', 'settings_saved', 'Settings saved. ' . $error_message, 'error');
+                    error_log('Wolve Loyalty Plugin - Auto-connect failed: ' . $error_message);
+                }
+            } else {
+                // Just saved settings without connection attempt
+                add_settings_error('wolve_loyalty_options', 'settings_saved', 'Settings saved successfully.', 'updated');
+                error_log('Wolve Loyalty Plugin - Settings saved successfully.');
+            }
+        } else {
+            add_settings_error('wolve_loyalty_options', 'class_not_found', 'Wolveloyalty class not found.');
+            error_log('Wolve Loyalty Plugin - Save failed: Wolveloyalty class not found.');
+        }
+    }
+}
+add_action('updated_option', 'wolve_loyalty_process_saved_settings', 10, 3);
+
+
+
+/**
+ * Make AJAX Available to Non-Logged-In Users (Optional)
+ */
+add_action('wp_ajax_nopriv_wolve_loyalty_connect_and_activate', 'wolve_loyalty_handle_connect_and_activate');
+add_action('wp_ajax_nopriv_wolve_loyalty_reset', 'wolve_loyalty_handle_reset');
+
+/**
+ * Handle Connect and Activate Action via AJAX
+ */
+function wolve_loyalty_handle_connect_and_activate()
+{
+    if (class_exists('Wolveloyalty')) {
+        $wolve_loyalty = new Wolveloyalty();
+
+        // Capture the API call response
+        $response = $wolve_loyalty->connect_and_activate();
+
+        // Log the API response
+        error_log('Wolve Loyalty Plugin - API response: ' . print_r($response, true));
+
+        // Check if the connection was successful
+        if ($response && isset($response['success']) && $response['success']) {
+            $wolve_loyalty->setIsConnected(true);
+            wp_send_json_success(array('success' => true, 'message' => 'Connected successfully.'));
+        } else {
+            $error_message = isset($response['message']) ? $response['message'] : 'Connection unsuccessful.';
+            wp_send_json_error(array('success' => false, 'message' => $error_message));
+        }
+    } else {
+        error_log('Wolve Loyalty Plugin - Connect and Activate failed: Wolveloyalty class not found.');
+        wp_send_json_error(array('success' => false, 'message' => 'Wolveloyalty class not found.'));
+    }
+}
+
+/**
+ * Handle Reset Action via AJAX
+ */
+function wolve_loyalty_handle_reset()
+{
+    if (class_exists('Wolveloyalty')) {
+        $wolve_loyalty = new Wolveloyalty();
+
+        // Capture the API call response
+        $response = $wolve_loyalty->setIsConnected(false);
+        wp_send_json_success(array('success' => true, 'message' => 'Connection reset successfully.'));
+    } else {
+        error_log('Wolve Loyalty Plugin - Reset failed: Wolveloyalty class not found.');
+        wp_send_json_error(array('success' => false, 'message' => 'Wolveloyalty class not found.'));
+    }
+}
+add_action('wp_ajax_wolve_loyalty_connect_and_activate', 'wolve_loyalty_handle_connect_and_activate');
+add_action('wp_ajax_wolve_loyalty_reset', 'wolve_loyalty_handle_reset');
+
+/**
+ * ------------------------------------------------------------------------
+ * Wolve Loyalty – Colour Settings Sub-Page
+ * ------------------------------------------------------------------------
+ * Lets site admins override the four main CSS custom properties used by
+ * the loyalty components. Uses the built-in WP colour picker, stores the
+ * values as options, and prints them into <head> so the front-end picks
+ * them up automatically.
+ */
+
+// 1) Register submenu
+function wolve_loyalty_add_colors_submenu() {
+    add_submenu_page(
+        'wolve-loyalty',                               // parent slug
+        __('Wolve Loyalty Colours', 'wolve-loyalty'),  // page title
+        __('Colors', 'wolve-loyalty'),                 // menu title
+        'manage_options',                              // capability
+        'wolve-loyalty-colors',                        // slug
+        'wolve_loyalty_colors_page'                    // callback
+    );
+}
+add_action('admin_menu', 'wolve_loyalty_add_colors_submenu');
+
+// 2) Render page & handle save
+function wolve_loyalty_colors_page() {
+    if (!current_user_can('manage_options')) {
+        return;
+    }
+
+    // Handle save
+    if (isset($_POST['wolve_colors_nonce']) && wp_verify_nonce($_POST['wolve_colors_nonce'], 'save_wolve_colors')) {
+        foreach ([
+            'wolve_bg_dark'     => '#333333',
+            'wolve_text_main'   => '#ffffff',
+            'wolve_accent_mint' => '#3de2c0',
+            'wolve_accent_gold' => '#d4af37',
+        ] as $option => $default) {
+            if (isset($_POST[$option])) {
+                update_option($option, sanitize_text_field(wp_unslash($_POST[$option])));
+            }
+        }
+        add_settings_error('wolve_loyalty_colors', 'settings_updated', __('Colors saved successfully.', 'wolve-loyalty'), 'updated');
+    }
+
+    // Current values (fallback to defaults)
+    $bg   = get_option('wolve_bg_dark',    '#333333');
+    $text = get_option('wolve_text_main',  '#ffffff');
+    $mint = get_option('wolve_accent_mint','#3de2c0');
+    $gold = get_option('wolve_accent_gold','#d4af37');
+
+    ?>
+    <div class="wrap">
+        <h1><?php esc_html_e('Wolve Loyalty – Color Settings', 'wolve-loyalty'); ?></h1>
+        <p><?php esc_html_e('Adjust the palette used by the Loyalty widgets.', 'wolve-loyalty'); ?></p>
+        <?php settings_errors('wolve_loyalty_colors'); ?>
+        <form method="post">
+            <?php wp_nonce_field('save_wolve_colors', 'wolve_colors_nonce'); ?>
+            <table class="form-table"><tbody>
+                <tr>
+                    <th scope="row"><label for="wolve_bg_dark"><?php esc_html_e('Card Background', 'wolve-loyalty'); ?></label></th>
+                    <td><input type="text" id="wolve_bg_dark" name="wolve_bg_dark" class="wolve-color-field" data-css-var="--wolve-bg-dark" value="<?php echo esc_attr($bg); ?>" /></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="wolve_text_main"><?php esc_html_e('Main Text', 'wolve-loyalty'); ?></label></th>
+                    <td><input type="text" id="wolve_text_main" name="wolve_text_main" class="wolve-color-field" data-css-var="--wolve-text-main" value="<?php echo esc_attr($text); ?>" /></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="wolve_accent_mint"><?php esc_html_e('Tier / Points Accent (Mint)', 'wolve-loyalty'); ?></label></th>
+                    <td><input type="text" id="wolve_accent_mint" name="wolve_accent_mint" class="wolve-color-field" data-css-var="--wolve-accent-mint" value="<?php echo esc_attr($mint); ?>" /></td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="wolve_accent_gold"><?php esc_html_e('Coupon Accent (Gold)', 'wolve-loyalty'); ?></label></th>
+                    <td><input type="text" id="wolve_accent_gold" name="wolve_accent_gold" class="wolve-color-field" data-css-var="--wolve-accent-gold" value="<?php echo esc_attr($gold); ?>" /></td>
+                </tr>
+            </tbody></table>
+            <?php submit_button(); ?>
+        </form>
+        <?php
+        $my_account_id = get_option('woocommerce_myaccount_page_id');
+        if ($my_account_id) {
+            /* --- Live Preview (temporarily disabled) ---
+            $url = get_permalink($my_account_id);
+            echo '<hr/>';
+            echo '<h2>Live Preview</h2>';
+            echo '<div id="wolve-color-preview" style="padding:20px; background:#f5f5f5;">';
+            echo do_shortcode('[wolve_loyalty_profile]');
+            echo '</div>';
+            echo '<p><em>Adjust the colours above to see this preview update in real time.</em></p>';
+            */
+        }
+        ?>
+    </div>
+    <?php
+}
+
+// 3) Enqueue colour-picker assets only on this page
+function wolve_loyalty_colors_admin_scripts($hook_suffix) {
+    // Load on the main Wolve Loyalty page (any tab)
+    if (strpos($hook_suffix, 'wolve-loyalty') !== false) {
+        wp_enqueue_style('wp-color-picker');
+        wp_enqueue_script('wolve-loyalty-colors-js', plugin_dir_url(__FILE__) . 'admin-colors.js', array('wp-color-picker', 'jquery'), '1.0', true);
+    }
+}
+add_action('admin_enqueue_scripts', 'wolve_loyalty_colors_admin_scripts');
+
+// 4) Output CSS vars on the front-end
+function wolve_loyalty_output_custom_colors() {
+    $bg   = get_option('wolve_bg_dark',    '#333333');
+    $text = get_option('wolve_text_main',  '#ffffff');
+    $input_bg = get_option('wolve_input_bg', '#ffffff');
+    $mint = get_option('wolve_accent_mint','#3de2c0');
+    $gold = get_option('wolve_accent_gold','#d4af37');
+    $consent_text = get_option('wolve_consent_text', '#666666');
+
+    echo '<style>:root{' .
+        '--wolve-bg-dark:'   . esc_attr($bg)   . ';' .
+        '--wolve-text-main:' . esc_attr($text) . ';' .
+        '--wolve-input-bg:'  . esc_attr($input_bg) . ';' .
+        '--wolve-accent-mint:' . esc_attr($mint) . ';' .
+        '--wolve-accent-gold:' . esc_attr($gold) . ';' .
+        '--wolve-consent-text:' . esc_attr($consent_text) . ';' .
+    '}</style>';
+}
+add_action('wp_head', 'wolve_loyalty_output_custom_colors');
+
+/**
+ * DEPRECATED: Color settings are now integrated directly in the My Page tab
+ * This function is kept for backwards compatibility but is no longer used
+ */
+function wolve_loyalty_render_colors_section() {
+    // This function is deprecated and no longer used
+    // Color settings are now handled directly in the My Page tab
+}
+
+// ------------------------------------------------------------------------
+// end colour settings additions
+// ------------------------------------------------------------------------
+
+?>

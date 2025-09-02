@@ -38,9 +38,12 @@ class Wolve_Loyalty_My_Account {
     $html .= '  <div class="icon-area member-wave"></div>'; // small wave emoji
     $html .= '  <div class="benefit-info">';
     $html .= '    <h3>' . sprintf( __( 'Dear %s', 'wolve-loyalty' ), esc_html( $display_name ) ) . '</h3>';
-    $html .= '    <p class="member-intro">' .
-              __( 'Hey! Welcome to our loyalty program. You can see all your rewards below (if any). To use any rewards, please go to the checkout page.', 'wolve-loyalty' ) .
-              '</p>';
+    
+    // Get custom welcome message or use default
+    $default_welcome = __( 'Hey! Welcome to our loyalty program. You can see all your rewards below (if any). To use any rewards, please go to the checkout page.', 'wolve-loyalty' );
+    $welcome_message = get_option('wolve_loyalty_welcome_message', $default_welcome);
+    
+    $html .= '    <p class="member-intro">' . esc_html($welcome_message) . '</p>';
     $html .= '  </div>';
     $html .= '</div>';
 

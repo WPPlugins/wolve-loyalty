@@ -1,0 +1,557 @@
+<?php
+if (!defined('ABSPATH')) exit;
+
+class Wolve_Vipps_Signup_Form {
+    
+    private $default_fields;
+
+    public function __construct() {
+        $this->init_default_fields();
+        add_shortcode('wolve_vipps_signup', [$this, 'render_vipps_shortcode']);
+        add_action('wp_ajax_wolve_vipps_signup', [$this, 'handle_vipps_signup']);
+        add_action('wp_ajax_nopriv_wolve_vipps_signup', [$this, 'handle_vipps_signup']);
+        add_action('init', [$this, 'handle_vipps_login_token']);
+        add_action('wp_enqueue_scripts', [$this, 'localize_script']);
+    }
+    
+    private function init_default_fields() {
+        $this->default_fields = [
+            'phone_number' => [
+                'label' => __('Telefonnummer', 'wolve-loyalty'), 
+                'required' => true, 
+                'type' => 'tel', 
+                'placeholder' => '+47 123 45 678'
+            ],
+            'email' => [
+                'label' => __('E-postadresse', 'wolve-loyalty'), 
+                'required' => false, 
+                'type' => 'email', 
+                'placeholder' => 'din@epost.no'
+            ],
+            'first_name' => [
+                'label' => __('Fornavn', 'wolve-loyalty'), 
+                'required' => false, 
+                'type' => 'text', 
+                'placeholder' => ''
+            ],
+            'last_name' => [
+                'label' => __('Etternavn', 'wolve-loyalty'), 
+                'required' => false, 
+                'type' => 'text', 
+                'placeholder' => ''
+            ],
+            'address' => [
+                'label' => __('Gateadresse', 'wolve-loyalty'), 
+                'required' => false, 
+                'type' => 'text', 
+                'placeholder' => ''
+            ],
+            'postal_code' => [
+                'label' => __('Postnummer', 'wolve-loyalty'), 
+                'required' => false, 
+                'type' => 'text', 
+                'placeholder' => '0123'
+            ],
+            'country' => [
+                'label' => __('Land', 'wolve-loyalty'), 
+                'required' => false, 
+                'type' => 'select', 
+                'placeholder' => __('Velg land', 'wolve-loyalty')
+            ]
+        ];
+    }
+    
+    public function handle_vipps_login_token() {
+        // Check for login token in URL
+        if (isset($_GET['vipps_login']) && !empty($_GET['vipps_login'])) {
+            $token = sanitize_text_field($_GET['vipps_login']);
+            
+            // Get user ID from transient
+            $user_id = get_transient('vipps_login_' . $token);
+            
+            if ($user_id) {
+                // Valid token found, log the user in
+                wp_set_current_user($user_id);
+                wp_set_auth_cookie($user_id, true, is_ssl());
+                
+                // Delete the transient so token can't be reused
+                delete_transient('vipps_login_' . $token);
+                
+                // Get user for login action
+                $user = get_user_by('id', $user_id);
+                if ($user) {
+                    do_action('wp_login', $user->user_login, $user);
+                }
+                
+                error_log('Wolve Loyalty: User logged in via Vipps token - User ID: ' . $user_id);
+                
+                // Redirect to remove token from URL
+                wp_redirect(remove_query_arg('vipps_login'));
+                exit;
+            } else {
+                error_log('Wolve Loyalty: Invalid or expired Vipps login token');
+            }
+        }
+    }
+
+    public function render_vipps_shortcode($atts) {
+        // Get default settings from admin
+        $admin_defaults = get_option('wolve_loyalty_signup_defaults', [
+            'show_fields' => 'phone_number,email,first_name,last_name',
+            'required_fields' => 'phone_number',
+            'button_text' => __('Bli medlem', 'wolve-loyalty'),
+            'success_message' => __('Takk for at du ble medlem i vår kundeklubb!', 'wolve-loyalty'),
+            'form_title' => __('Bli med i vår kundeklubb', 'wolve-loyalty'),
+            'form_description' => '',
+            'marketing_consent_notice' => __('Ved å bli medlem aksepterer du våre markedsføringsbetingelser, og vil motta tilbud på e-post og SMS', 'wolve-loyalty')
+        ]);
+
+        // Parse shortcode attributes
+        $atts = shortcode_atts([
+            'show_fields' => $admin_defaults['show_fields'],
+            'required_fields' => $admin_defaults['required_fields'],
+            'button_text' => $admin_defaults['button_text'],
+            'vipps_button_text' => __('Bli medlem med Vipps', 'wolve-loyalty'),
+            'success_message' => $admin_defaults['success_message'],
+            'redirect_url' => '',
+            'form_title' => $admin_defaults['form_title'],
+            'form_description' => $admin_defaults['form_description'],
+            'marketing_consent_notice' => $admin_defaults['marketing_consent_notice']
+        ], $atts);
+
+        // Parse field lists for the full form
+        $visible_fields = array_map('trim', explode(',', $atts['show_fields']));
+        $required_fields = array_map('trim', explode(',', $atts['required_fields']));
+
+        // Pre-fill data if user is logged in
+        $current_user = wp_get_current_user();
+        $prefill_data = [];
+        if ($current_user->ID) {
+            $prefill_data = [
+                'email' => $current_user->user_email,
+                'first_name' => get_user_meta($current_user->ID, 'first_name', true) ?: $current_user->first_name,
+                'last_name' => get_user_meta($current_user->ID, 'last_name', true) ?: $current_user->last_name,
+                'phone_number' => get_user_meta($current_user->ID, 'billing_phone', true),
+                'address' => get_user_meta($current_user->ID, 'billing_address_1', true),
+                'postal_code' => get_user_meta($current_user->ID, 'billing_postcode', true),
+                'country' => get_user_meta($current_user->ID, 'billing_country', true)
+            ];
+        }
+
+        ob_start();
+        ?>
+        <div class="wolve-vipps-signup-container">
+            <?php if (!empty($atts['form_title']) && !is_user_logged_in()): ?>
+                <h2 class="wolve-signup-title"><?php echo esc_html($atts['form_title']); ?></h2>
+            <?php endif; ?>
+            
+            <?php if (!empty($atts['form_description'])): ?>
+                <p class="wolve-signup-description"><?php echo esc_html($atts['form_description']); ?></p>
+            <?php endif; ?>
+
+            <?php if (!is_user_logged_in()): ?>
+            <!-- Tab Navigation -->
+            <div class="wolve-vipps-tabs">
+                <button type="button" class="wolve-tab-button active" data-tab="vipps">
+                    <?php esc_html_e('Logg inn med Vipps', 'wolve-loyalty'); ?>
+                </button>
+                <button type="button" class="wolve-tab-button" data-tab="without-vipps">
+                    <?php esc_html_e('Logg inn uten Vipps', 'wolve-loyalty'); ?>
+                </button>
+            </div>
+            <?php endif; ?>
+
+            <div id="wolve-signup-messages" class="wolve-messages"></div>
+
+            <!-- Vipps Tab Content -->
+            <div class="wolve-tab-content" id="vipps-tab">
+                <?php if (is_user_logged_in()): ?>
+                    <?php 
+                    // Get logged-in user's display name
+                    $logged_in_user = wp_get_current_user();
+                    $display_name = $logged_in_user->display_name ?: $logged_in_user->first_name ?: __('Member', 'wolve-loyalty');
+                    ?>
+                    <!-- Show success state directly for logged-in users -->
+                    <div class="vipps-states" style="display: block;">
+                        <div class="vipps-success-state" style="display: block;">
+                            <div class="vipps-checkmark">✓</div>
+                            <p class="vipps-greeting-text"><?php esc_html_e('Hei', 'wolve-loyalty'); ?> <?php echo esc_html($display_name); ?></p>
+                            <p class="vipps-benefits-text"><?php esc_html_e('For å bruke eventuelle fordeler kan du gå til kassen', 'wolve-loyalty'); ?></p>
+                        </div>
+                    </div>
+                <?php else: ?>
+                <form class="wolve-signup-form wolve-vipps-form">
+                    <?php wp_nonce_field('wolve_signup_nonce', 'wolve_vipps_nonce_field'); ?>
+                    
+                    <input type="hidden" name="visible_fields" value="phone_number">
+                    <input type="hidden" name="redirect_url" value="<?php echo esc_attr($atts['redirect_url']); ?>">
+                    <input type="hidden" name="success_message" value="<?php echo esc_attr($atts['success_message']); ?>">
+                    
+                    <!-- Phone Number Field with Country Code -->
+                    <div class="wolve-form-field wolve-field-phone_number">
+                        <label>
+                            <?php echo esc_html($this->default_fields['phone_number']['label']); ?>
+                            <span class="required">*</span>
+                        </label>
+                        <div class="wolve-phone-input-group">
+                            <select name="phone_country_code" id="vipps_phone_country_code" class="wolve-country-code-select" required>
+                                <option value="+47">🇳🇴 +47</option>
+                                <option value="+46">🇸🇪 +46</option>
+                                <option value="+45">🇩🇰 +45</option>
+                                <option value="+358">🇫🇮 +358</option>
+                            </select>
+                            <input type="tel" 
+                                   name="phone_number" 
+                                   id="vipps_phone_number"
+                                   placeholder="123 45 678"
+                                   required>
+                        </div>
+                        <span class="wolve-field-error" id="error-vipps-phone_number"></span>
+                    </div>
+
+                    <?php if (!empty($atts['marketing_consent_notice'])): ?>
+                        <div class="wolve-marketing-consent">
+                            <?php echo esc_html($atts['marketing_consent_notice']); ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <div class="wolve-form-submit">
+                        <button type="submit" class="wolve-signup-button">
+                            <span class="button-text"><?php echo esc_html($atts['vipps_button_text']); ?></span>
+                            <span class="button-loader" style="display: none;">
+                                <svg class="wolve-spinner" viewBox="0 0 50 50">
+                                    <circle class="path" cx="25" cy="25" r="20" fill="none" stroke-width="5"></circle>
+                                </svg>
+                            </span>
+                        </button>
+                    </div>
+                </form>
+                
+                <!-- Vipps States Container -->
+                <div class="vipps-states" style="display: none;">
+                    <!-- Loading state -->
+                    <div class="vipps-loading-state" style="display: none;">
+                        <div class="loader"></div>
+                        <p class="vipps-loading-text"><?php esc_html_e('Åpne Vipps-appen for å godta forespørselen', 'wolve-loyalty'); ?></p>
+                    </div>
+                    
+                    <!-- Success state -->
+                    <div class="vipps-success-state" style="display: none;">
+                        <div class="vipps-checkmark">✓</div>
+                        <p class="vipps-success-text"><?php esc_html_e('Registrering fullført', 'wolve-loyalty'); ?></p>
+                        <p class="vipps-greeting-text" style="display: none;"></p>
+                        <p class="vipps-benefits-text" style="display: none;"><?php esc_html_e('For å bruke eventuelle fordeler kan du gå til kassen', 'wolve-loyalty'); ?></p>
+                    </div>
+                    
+                    <!-- Error state -->
+                    <div class="vipps-error-state" style="display: none;">
+                        <p class="vipps-error-text"><?php esc_html_e('Oisann, noe gikk galt', 'wolve-loyalty'); ?></p>
+                        <button type="button" class="vipps-try-again-btn"><?php esc_html_e('Prøv igjen', 'wolve-loyalty'); ?></button>
+                    </div>
+                </div>
+                <?php endif; // End of logged-in check ?>
+            </div>
+
+            <!-- Without Vipps Tab Content -->
+            <div class="wolve-tab-content" id="without-vipps-tab" style="display: none;">
+                <form class="wolve-signup-form wolve-full-form">
+                    <?php wp_nonce_field('wolve_signup_nonce', 'wolve_full_nonce_field'); ?>
+                    
+                    <input type="hidden" name="visible_fields" value="<?php echo esc_attr(implode(',', $visible_fields)); ?>">
+                    <input type="hidden" name="redirect_url" value="<?php echo esc_attr($atts['redirect_url']); ?>">
+                    <input type="hidden" name="success_message" value="<?php echo esc_attr($atts['success_message']); ?>">
+
+                    <?php foreach ($visible_fields as $field_name): ?>
+                        <?php 
+                        $field_config = $this->get_field_config($field_name, $visible_fields, $required_fields);
+                        if (!$field_config) continue;
+                        
+                        $field_value = isset($prefill_data[$field_name]) ? $prefill_data[$field_name] : '';
+                        $is_required = in_array($field_name, $required_fields) || $field_config['required'];
+                        ?>
+
+                        <div class="wolve-form-field wolve-field-<?php echo esc_attr($field_name); ?>">
+                            <?php if ($field_config['type'] === 'checkbox'): ?>
+                                <label class="wolve-checkbox-label">
+                                    <input type="checkbox" 
+                                           name="<?php echo esc_attr($field_name); ?>" 
+                                           id="full_<?php echo esc_attr($field_name); ?>"
+                                           value="1"
+                                           <?php checked($field_value, '1'); ?>>
+                                    <span><?php echo esc_html($field_config['label']); ?></span>
+                                </label>
+                            <?php elseif ($field_config['type'] === 'select'): ?>
+                                <label for="full_<?php echo esc_attr($field_name); ?>">
+                                    <?php echo esc_html($field_config['label']); ?>
+                                    <?php if ($is_required): ?><span class="required">*</span><?php endif; ?>
+                                </label>
+                                <select name="<?php echo esc_attr($field_name); ?>" 
+                                        id="full_<?php echo esc_attr($field_name); ?>"
+                                        <?php if ($is_required): ?>required<?php endif; ?>>
+                                    <option value=""><?php echo esc_html($field_config['placeholder']); ?></option>
+                                    <?php echo $this->get_country_options($field_value); ?>
+                                </select>
+                            <?php else: ?>
+                                <label for="full_<?php echo esc_attr($field_name); ?>">
+                                    <?php echo esc_html($field_config['label']); ?>
+                                    <?php if ($is_required): ?><span class="required">*</span><?php endif; ?>
+                                </label>
+                                <input type="<?php echo esc_attr($field_config['type']); ?>" 
+                                       name="<?php echo esc_attr($field_name); ?>" 
+                                       id="full_<?php echo esc_attr($field_name); ?>"
+                                       placeholder="<?php echo esc_attr($field_config['placeholder']); ?>"
+                                       value="<?php echo esc_attr($field_value); ?>"
+                                       <?php if ($is_required): ?>required<?php endif; ?>>
+                            <?php endif; ?>
+                            <span class="wolve-field-error" id="error-full_<?php echo esc_attr($field_name); ?>"></span>
+                        </div>
+                    <?php endforeach; ?>
+
+                    <?php if (!empty($atts['marketing_consent_notice'])): ?>
+                        <div class="wolve-marketing-consent">
+                            <?php echo esc_html($atts['marketing_consent_notice']); ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <div class="wolve-form-submit">
+                        <button type="submit" class="wolve-signup-button">
+                            <span class="button-text"><?php echo esc_html($atts['button_text']); ?></span>
+                            <span class="button-loader" style="display: none;">
+                                <svg class="wolve-spinner" viewBox="0 0 50 50">
+                                    <circle class="path" cx="25" cy="25" r="20" fill="none" stroke-width="5"></circle>
+                                </svg>
+                            </span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+
+    private function get_field_config($field_name, $visible_fields, $required_fields) {
+        if (!isset($this->default_fields[$field_name]) || !in_array($field_name, $visible_fields)) {
+            return null;
+        }
+        
+        $config = $this->default_fields[$field_name];
+        
+        // Override required status if specified
+        if (in_array($field_name, $required_fields)) {
+            $config['required'] = true;
+        }
+        
+        return $config;
+    }
+
+    private function get_country_options($selected = '') {
+        // Load countries from separate file
+        require_once plugin_dir_path(__FILE__) . 'countries-list.php';
+        $countries = wolve_get_countries_list();
+
+        $options = '';
+        foreach ($countries as $code => $name) {
+            $options .= sprintf(
+                '<option value="%s" %s>%s</option>',
+                esc_attr($code),
+                selected($selected, $code, false),
+                esc_html($name)
+            );
+        }
+        return $options;
+    }
+
+    public function handle_vipps_signup() {
+        // Verify nonce
+        if (!isset($_POST['nonce']) || !wp_verify_nonce($_POST['nonce'], 'wolve_signup_nonce')) {
+            wp_send_json_error(['message' => __('Security verification failed.', 'wolve-loyalty')]);
+            return;
+        }
+
+        // Get phone number - either combined or separate fields
+        if (isset($_POST['full_phone']) && !empty($_POST['full_phone'])) {
+            // Use the combined phone number from JS
+            $phone_number = sanitize_text_field($_POST['full_phone']);
+        } else {
+            // Combine country code and number
+            $country_code = isset($_POST['phone_country_code']) ? sanitize_text_field($_POST['phone_country_code']) : '+47';
+            $number = isset($_POST['phone_number']) ? sanitize_text_field($_POST['phone_number']) : '';
+            $phone_number = $country_code . preg_replace('/\s+/', '', $number);
+        }
+        
+        // Validate phone number
+        if (empty($phone_number) || strlen($phone_number) < 8) {
+            wp_send_json_error(['message' => __('Phone number is required.', 'wolve-loyalty')]);
+            return;
+        }
+
+        // Ensure phone number has + prefix (it should from country code)
+        if (strpos($phone_number, '+') !== 0) {
+            $phone_number = '+' . $phone_number;
+        }
+
+        // Step 1: Create WordPress user FIRST with phone number
+        // Generate username from phone (remove non-digits for username)
+        $username = 'user_' . preg_replace('/[^0-9]/', '', $phone_number);
+        $temp_email = $username . '@pending.vipps';  // Temporary email until we get real one from Vipps
+        
+        // Check if user already exists with this phone
+        $existing_users = get_users([
+            'meta_key' => 'billing_phone',
+            'meta_value' => $phone_number,
+            'number' => 1
+        ]);
+        
+        if (!empty($existing_users)) {
+            $user_id = $existing_users[0]->ID;
+            $user_created = false;
+            error_log('Wolve Loyalty: Existing user found with phone ' . $phone_number . ', ID: ' . $user_id);
+        } else {
+            // Create new WordPress user
+            $random_password = wp_generate_password(12, false);
+            $user_id = wp_create_user($username, $random_password, $temp_email);
+            
+            if (!is_wp_error($user_id)) {
+                $user_created = true;
+                // Store phone number immediately
+                update_user_meta($user_id, 'billing_phone', $phone_number);
+                update_user_meta($user_id, 'pending_vipps_verification', true);
+                error_log('Wolve Loyalty: Created temporary WordPress user with ID ' . $user_id . ' for phone ' . $phone_number);
+            } else {
+                error_log('Wolve Loyalty: Failed to create WordPress user - ' . $user_id->get_error_message());
+                wp_send_json_error(['message' => __('Failed to create user account. Please try again.', 'wolve-loyalty')]);
+                return;
+            }
+        }
+
+        // Step 2: Call Vipps API with phone number AND external_id
+        $api = new Wolve_Loyalty_PlatformAPI();
+        $vipps_result = $api->create_vipps_member($phone_number, $user_id);
+
+        if ($vipps_result !== false) {
+            // Check if member already exists (200) or newly created (201)
+            $is_existing_member = isset($vipps_result['response_code']) && $vipps_result['response_code'] == 200;
+            
+            // Extract user data from Vipps API response
+            $vipps_data = isset($vipps_result['data']) ? $vipps_result['data'] : [];
+            $email = isset($vipps_data['email']) ? $vipps_data['email'] : '';
+            $first_name = isset($vipps_data['firstName']) ? $vipps_data['firstName'] : '';
+            $last_name = isset($vipps_data['lastName']) ? $vipps_data['lastName'] : '';
+            $vipps_phone = isset($vipps_data['phoneNumber']) ? $vipps_data['phoneNumber'] : $phone_number;
+            
+            // Step 3: Update WordPress user with real data from Vipps
+            if (!empty($email) && $user_id) {
+                // Update user with real email and information
+                $update_result = wp_update_user([
+                    'ID' => $user_id,
+                    'user_email' => $email,
+                    'first_name' => $first_name,
+                    'last_name' => $last_name,
+                    'display_name' => trim($first_name . ' ' . $last_name)
+                ]);
+                
+                if (!is_wp_error($update_result)) {
+                    // Update username to use email if it was temporary
+                    global $wpdb;
+                    if (strpos(get_userdata($user_id)->user_login, 'user_') === 0) {
+                        $wpdb->update(
+                            $wpdb->users,
+                            ['user_login' => $email],
+                            ['ID' => $user_id]
+                        );
+                    }
+                    
+                    // Set billing information
+                    update_user_meta($user_id, 'billing_first_name', $first_name);
+                    update_user_meta($user_id, 'billing_last_name', $last_name);
+                    update_user_meta($user_id, 'billing_phone', $vipps_phone);
+                    update_user_meta($user_id, 'billing_email', $email);
+                    
+                    // Set additional address information if available
+                    if (!empty($vipps_data['address'])) {
+                        // Parse address (might be multiline)
+                        $address_lines = explode("\n", $vipps_data['address']);
+                        update_user_meta($user_id, 'billing_address_1', $address_lines[0]);
+                        if (isset($address_lines[1])) {
+                            update_user_meta($user_id, 'billing_address_2', $address_lines[1]);
+                        }
+                    }
+                    if (!empty($vipps_data['postalCode'])) {
+                        update_user_meta($user_id, 'billing_postcode', $vipps_data['postalCode']);
+                    }
+                    if (!empty($vipps_data['region'])) {
+                        update_user_meta($user_id, 'billing_city', $vipps_data['region']);
+                    }
+                    if (!empty($vipps_data['country'])) {
+                        update_user_meta($user_id, 'billing_country', $vipps_data['country']);
+                    }
+                    
+                    // Remove pending verification flag
+                    delete_user_meta($user_id, 'pending_vipps_verification');
+                    
+                    error_log('Wolve Loyalty: Updated WordPress user ' . $user_id . ' with Vipps data');
+                }
+            }
+            
+            // Instead of trying to login via AJAX (which doesn't work),
+            // create a login token that will be used after page reload
+            $login_token = null;
+            if ($user_id && !is_wp_error($user_id)) {
+                // Generate a secure login token
+                $login_token = wp_generate_password(32, false);
+                
+                // Store the user ID in a transient with the token as key
+                // Valid for 60 seconds - enough time for page reload
+                set_transient('vipps_login_' . $login_token, $user_id, 60);
+                
+                error_log('Wolve Loyalty: Created login token for user ID ' . $user_id);
+            }
+            
+            // Success response - different message based on new vs existing member
+            $response = [
+                'success' => true,
+                'message' => $is_existing_member 
+                    ? __('Du er allerede medlem! Velkommen tilbake.', 'wolve-loyalty')  // "You're already a member! Welcome back."
+                    : __('Vipps registration initiated successfully!', 'wolve-loyalty'),
+                'first_name' => $first_name,
+                'user_created' => $user_created,
+                'user_id' => $user_id,
+                'login_token' => $login_token,  // Send token to frontend
+                'already_member' => $is_existing_member  // Let frontend know if existing member
+            ];
+            
+            // Log success with appropriate message
+            if ($is_existing_member) {
+                error_log('Wolve Loyalty: Existing member logged in via Vipps - Phone: ' . $phone_number . ', WP User ID: ' . $user_id);
+            } else {
+                error_log('Wolve Loyalty: New Vipps registration completed - Phone: ' . $phone_number . ', WP User ID: ' . $user_id);
+            }
+            
+            wp_send_json_success($response);
+        } else {
+            // Error
+            error_log('Wolve Loyalty: Failed to initiate Vipps registration - ' . $phone_number);
+            wp_send_json_error(['message' => __('Failed to initiate Vipps registration. Please try again.', 'wolve-loyalty')]);
+        }
+    }
+    
+    public function localize_script() {
+        // Only localize on pages where the signup form might be used
+        if (is_page() || is_single() || is_front_page()) {
+            wp_localize_script('wolve-vipps-signup', 'wolve_vipps_translations', [
+                'field_required' => __('Dette feltet er påkrevd', 'wolve-loyalty'),
+                'phone_invalid' => __('Vennligst oppgi et gyldig telefonnummer', 'wolve-loyalty'),
+                'phone_too_short' => __('Telefonnummeret er for kort', 'wolve-loyalty'),
+                'email_invalid' => __('Vennligst oppgi en gyldig e-postadresse', 'wolve-loyalty'),
+                'hello_greeting' => __('Hei', 'wolve-loyalty'),
+                'welcome_greeting' => __('Velkommen!', 'wolve-loyalty'),
+                'connection_error' => __('Tilkoblingsfeil. Sjekk internettforbindelsen og prøv igjen.', 'wolve-loyalty'),
+                'error_occurred' => __('En feil oppstod. Vennligst prøv igjen.', 'wolve-loyalty')
+            ]);
+        }
+    }
+}
+
+// Initialize
+new Wolve_Vipps_Signup_Form();

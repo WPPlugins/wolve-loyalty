@@ -5,7 +5,7 @@
  * Author:            josephnimoson
  * Author URI:        https://wolve.ai
  * Tested up to:      6.8.2
- * Version:           1.1.0
+ * Version:           1.2.0
  * Text Domain:       wolve-loyalty
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -23,6 +23,8 @@ require_once plugin_dir_path(__FILE__) . 'includes/platform-api.php';
 require_once plugin_dir_path(__FILE__) . 'includes/benefits/benefits_display.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/my-account/my-account.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/currency/currency-map.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/signupForm/signup-form.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/signupForm/vipps-signup-form.php';
 
 // -----------------------------------------------------------------------------
 // Debug helper: Log cart fees as soon as the WooCommerce order object is created
@@ -61,6 +63,9 @@ class Wolveloyalty
         $this->company_id = get_option('wolve_loyalty_company_id');
         $this->is_connected = get_option('wolve_loyalty_is_connected');
 
+        // Load plugin text domain for translations
+        add_action('plugins_loaded', array($this, 'load_textdomain'));
+        
         add_action('woocommerce_payment_complete', array($this, 'handle_receipt_event'));
         add_action('profile_update', array($this, 'handle_profile_update_event'), 10, 2);
         add_action('user_register', array($this, 'handle_customer_created_event'));
@@ -69,6 +74,10 @@ class Wolveloyalty
         add_action('wp_ajax_apply_cashpoints', 'apply_cashpoints');
         add_action('wp_ajax_nopriv_apply_cashpoints', 'apply_cashpoints');
 
+    }
+    
+    public function load_textdomain() {
+        load_plugin_textdomain('wolve-loyalty', false, dirname(plugin_basename(__FILE__)) . '/languages/');
     }
 
     // Setter for API Key
@@ -402,6 +411,79 @@ add_action( 'wp_enqueue_scripts', function () {
             '1.0',
             true
         );
+    }
+} );
+
+// Enqueue scripts for the signup form when shortcode is present
+add_action( 'wp_enqueue_scripts', function () {
+    global $post;
+    
+    // Check if we're on a singular post/page and if it contains the shortcode
+    if ( is_singular() && is_a( $post, 'WP_Post' ) && has_shortcode( $post->post_content, 'wolve_loyalty_signup' ) ) {
+        $base = plugin_dir_url( __FILE__ );
+        
+        // Enqueue CSS
+        wp_enqueue_style(
+            'wolve-signup-form-styles',
+            $base . 'includes/signupForm/signup-form.css',
+            [],
+            '1.0.0'
+        );
+        
+        // Enqueue JavaScript
+        wp_enqueue_script(
+            'wolve-signup-form-script',
+            $base . 'includes/signupForm/signup-form.js',
+            ['jquery'],
+            '1.0.0',
+            true
+        );
+        
+        // Localize script for AJAX
+        wp_localize_script('wolve-signup-form-script', 'wolve_signup_ajax', [
+            'ajax_url' => admin_url('admin-ajax.php'),
+            'nonce' => wp_create_nonce('wolve_signup_nonce')
+        ]);
+    }
+} );
+
+// Enqueue styles and scripts for Vipps signup form
+add_action( 'wp_enqueue_scripts', function() {
+    // Check if the Vipps signup shortcode is present
+    global $post;
+    if ( is_a( $post, 'WP_Post' ) && has_shortcode( $post->post_content, 'wolve_vipps_signup' ) ) {
+        $base = plugin_dir_url( __FILE__ );
+        
+        // Enqueue base signup form CSS (for shared styles)
+        wp_enqueue_style(
+            'wolve-signup-form-styles',
+            $base . 'includes/signupForm/signup-form.css',
+            [],
+            '1.0.0'
+        );
+        
+        // Enqueue Vipps-specific CSS
+        wp_enqueue_style(
+            'wolve-vipps-signup-styles',
+            $base . 'includes/signupForm/vipps-signup-form.css',
+            ['wolve-signup-form-styles'],
+            '1.0.0'
+        );
+        
+        // Enqueue Vipps JavaScript
+        wp_enqueue_script(
+            'wolve-vipps-signup-script',
+            $base . 'includes/signupForm/vipps-signup-form.js',
+            ['jquery'],
+            '1.0.0',
+            true
+        );
+        
+        // Localize script for AJAX (reuse same nonce)
+        wp_localize_script('wolve-vipps-signup-script', 'wolve_signup_ajax', [
+            'ajax_url' => admin_url('admin-ajax.php'),
+            'nonce' => wp_create_nonce('wolve_signup_nonce')
+        ]);
     }
 } );
 

@@ -95,7 +95,7 @@ class Wolve_Loyalty_PlatformAPI
             error_log('HTTP response code: ' . $response_code);
             error_log('API response body: ' . $response_body);
 
-            if ($response_code == 200) {
+            if ($response_code == 200 || $response_code == 201) {
                 return json_decode($response_body, true);
             } else {
                 return false;
@@ -208,6 +208,58 @@ class Wolve_Loyalty_PlatformAPI
             } else {
                 return [];
             }
+        }
+    }
+
+    public function create_vipps_member($phone_number, $external_id = null) {
+        // Endpoint URL for creating a Vipps member
+        $api_url = $this->base_url . '/vipps/member';
+
+        // Log the API call
+        error_log('Creating Vipps member with phone: ' . $phone_number . ($external_id ? ', external_id: ' . $external_id : ''));
+
+        // Prepare data for the API request
+        $data = [
+            'phoneNumber' => $phone_number,
+            'pos' => 'woocommerce'  // Always include POS for WooCommerce source
+        ];
+        
+        // Add external_id if provided
+        if ($external_id) {
+            $data['externalId'] = strval($external_id);
+        }
+
+        // Send the POST request
+        $response = wp_remote_post($api_url, [
+            'method' => 'POST',
+            'headers' => [
+                'Content-Type' => 'application/json; charset=utf-8',
+                'key' => $this->api_key
+            ],
+            'body' => wp_json_encode($data),
+            'data_format' => 'body',
+            'timeout' => 480  // 8 minutes for Vipps user interaction
+        ]);
+
+        // Check for errors
+        if (is_wp_error($response)) {
+            error_log('Vipps API Error: ' . $response->get_error_message());
+            return false;
+        }
+
+        // Get response code and body
+        $response_code = wp_remote_retrieve_response_code($response);
+        $response_body = wp_remote_retrieve_body($response);
+
+        error_log('Vipps API Response Code: ' . $response_code);
+        error_log('Vipps API Response Body: ' . $response_body);
+
+        // Check for success (200 or 201)
+        if ($response_code == 200 || $response_code == 201) {
+            return json_decode($response_body, true);
+        } else {
+            error_log('Vipps API Error - Response Code: ' . $response_code);
+            return false;
         }
     }
 }
