@@ -37,7 +37,18 @@ class Wolve_Loyalty_My_Account {
     $html .= '<div class="wolve-benefit-box member">';   // reuse shared box class
     $html .= '  <div class="icon-area member-wave"></div>'; // small wave emoji
     $html .= '  <div class="benefit-info">';
-    $html .= '    <h3>' . sprintf( __( 'Dear %s', 'wolve-loyalty' ), esc_html( $display_name ) ) . '</h3>';
+    // Get custom greeting format or use default
+    $default_greeting = __( 'Kjære %navn', 'wolve-loyalty' );
+    $greeting_format = get_option('wolve_loyalty_greeting_format', $default_greeting);
+    
+    // Replace both %name (English) and %navn (Norwegian) with the actual display name
+    $greeting = str_replace(
+        ['%name', '%navn'], 
+        esc_html( $display_name ), 
+        $greeting_format
+    );
+    
+    $html .= '    <h3>' . $greeting . '</h3>';
     
     // Get custom welcome message or use default
     $default_welcome = __( 'Hey! Welcome to our loyalty program. You can see all your rewards below (if any). To use any rewards, please go to the checkout page.', 'wolve-loyalty' );
@@ -122,8 +133,8 @@ class Wolve_Loyalty_My_Account {
         $html .= '  <div class="benefit-info">';
         $html .= '    <h3>' . esc_html( $title ) . '</h3>';
         $html .= '    <p class="amount">' . ( ( $c['discountType'] ?? 'percentage' ) === 'percentage'
-                        ? esc_html( $amount ) . '% off'
-                        : esc_html( $amount ) . get_woocommerce_currency_symbol() . ' off' ) . '</p>';
+                        ? esc_html( $amount ) . '%'
+                        : esc_html( $amount ) . get_woocommerce_currency_symbol() ) . '</p>';
         if ( $description ) {
             $html .= '    <small>' . esc_html( $description ) . '</small>';
         }

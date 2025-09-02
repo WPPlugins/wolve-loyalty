@@ -256,7 +256,10 @@ class Wolve_Loyalty_PlatformAPI
 
         // Check for success (200 or 201)
         if ($response_code == 200 || $response_code == 201) {
-            return json_decode($response_body, true);
+            $result = json_decode($response_body, true);
+            // Add response code to the result so we know if it's new or existing member
+            $result['response_code'] = $response_code;
+            return $result;
         } else {
             error_log('Vipps API Error - Response Code: ' . $response_code);
             return false;

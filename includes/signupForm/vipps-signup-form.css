@@ -153,6 +153,24 @@
         font-size: 14px;
         padding: 10px 15px;
     }
+    
+    /* Stack phone inputs vertically on mobile */
+    .wolve-vipps-form .wolve-phone-input-group {
+        flex-direction: column !important;  /* Stack vertically */
+        gap: 15px;                          /* Add space between stacked elements */
+    }
+    
+    /* Make country code selector full width on mobile */
+    .wolve-country-code-select {
+        width: 100% !important;             /* Full width when stacked */
+        min-width: unset !important;        /* Remove min-width constraint */
+        max-width: none !important;         /* Remove max-width constraint */
+    }
+    
+    /* Ensure phone input is also full width */
+    .wolve-vipps-form .wolve-phone-input-group input[type="tel"] {
+        width: 100% !important;
+    }
 }
 
 /* Vipps States Styling */
@@ -226,6 +244,13 @@
     font-size: 24px;
     font-weight: 600;
     margin: 0;
+}
+
+.vipps-benefits-text {
+    color: var(--wolve-text-main);
+    font-size: 16px;
+    margin: 15px 0 0 0;
+    opacity: 0.9;
 }
 
 /* Error State */

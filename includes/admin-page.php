@@ -254,6 +254,12 @@ function wolve_loyalty_settings_page()
             $success_messages[] = __('Welcome message updated', 'wolve-loyalty');
         }
         
+        // Save greeting format
+        if (isset($_POST['wolve_loyalty_greeting_format'])) {
+            update_option('wolve_loyalty_greeting_format', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_greeting_format'])));
+            $success_messages[] = __('Greeting format updated', 'wolve-loyalty');
+        }
+        
         // Save colors
         $color_fields = [
             'wolve_bg_dark'     => '#333333',
@@ -284,6 +290,9 @@ function wolve_loyalty_settings_page()
     $default_welcome = __('Hey! Welcome to our loyalty program. You can see all your rewards below (if any). To use any rewards, please go to the checkout page.', 'wolve-loyalty');
     $welcome_message = get_option('wolve_loyalty_welcome_message', $default_welcome);
     
+    $default_greeting = __('Kjære %navn', 'wolve-loyalty');
+    $greeting_format = get_option('wolve_loyalty_greeting_format', $default_greeting);
+    
     $bg   = get_option('wolve_bg_dark',    '#333333');
     $text = get_option('wolve_text_main',  '#ffffff');
     $mint = get_option('wolve_accent_mint','#3de2c0');
@@ -303,6 +312,21 @@ function wolve_loyalty_settings_page()
             
             <table class="form-table">
                 <tbody>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_greeting_format"><?php esc_html_e('Greeting Format', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text" 
+                                   id="wolve_loyalty_greeting_format" 
+                                   name="wolve_loyalty_greeting_format" 
+                                   value="<?php echo esc_attr($greeting_format); ?>"
+                                   style="width: 100%; max-width: 300px;">
+                            <p class="description">
+                                <?php esc_html_e('Format for the greeting. Use %navn (Norwegian) or %name (English) where the name should appear. Examples: "Kjære %navn", "Hei %navn", "Dear %name", "Hello %name"', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
                     <tr>
                         <th scope="row">
                             <label for="wolve_loyalty_welcome_message"><?php esc_html_e('Welcome Message', 'wolve-loyalty'); ?></label>
@@ -462,11 +486,11 @@ function wolve_loyalty_signup_defaults_callback()
     $defaults = get_option('wolve_loyalty_signup_defaults', [
         'show_fields' => 'phone_number,email,first_name,last_name',
         'required_fields' => 'phone_number',
-        'button_text' => 'Join Loyalty Program',
-        'success_message' => 'Thank you for joining our loyalty program!',
-        'form_title' => 'Join Our Loyalty Program',
+        'button_text' => 'Bli medlem',
+        'success_message' => 'Takk for at du ble medlem i vår kundeklubb!',
+        'form_title' => 'Bli med i vår kundeklubb',
         'form_description' => '',
-        'marketing_consent_notice' => 'By joining this program you accept our marketing conditions, and will receive offers on email and SMS'
+        'marketing_consent_notice' => 'Ved å bli medlem aksepterer du våre markedsføringsbetingelser, og vil motta tilbud på e-post og SMS'
     ]);
     
     error_log('Form display - retrieved defaults: ' . print_r($defaults, true));

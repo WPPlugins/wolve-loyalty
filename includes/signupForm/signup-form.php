@@ -24,11 +24,11 @@ class Wolve_Loyalty_Signup_Form {
         $admin_defaults = get_option('wolve_loyalty_signup_defaults', [
             'show_fields' => 'phone_number,email,first_name,last_name',
             'required_fields' => 'phone_number',
-            'button_text' => __('Join Loyalty Program', 'wolve-loyalty'),
-            'success_message' => __('Thank you for joining our loyalty program!', 'wolve-loyalty'),
-            'form_title' => __('Join Our Loyalty Program', 'wolve-loyalty'),
+            'button_text' => __('Bli medlem', 'wolve-loyalty'),
+            'success_message' => __('Takk for at du ble medlem i vår kundeklubb!', 'wolve-loyalty'),
+            'form_title' => __('Bli med i vår kundeklubb', 'wolve-loyalty'),
             'form_description' => '',
-            'marketing_consent_notice' => __('By joining this program you accept our marketing conditions, and will receive offers on email and SMS', 'wolve-loyalty')
+            'marketing_consent_notice' => __('Ved å bli medlem aksepterer du våre markedsføringsbetingelser, og vil motta tilbud på e-post og SMS', 'wolve-loyalty')
         ]);
 
         // Parse shortcode attributes with admin defaults as fallback
