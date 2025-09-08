@@ -98,47 +98,67 @@ jQuery(document).ready(function($) {
                     // Log the response for debugging
                     console.log('Vipps success response:', response.data);
                     
-                    // After 5 seconds, fade to greeting
-                    setTimeout(function() {
-                        const firstName = response.data.first_name || '';
-                        console.log('First name from response:', firstName);
-                        
-                        if (firstName) {
-                            // If we have a first name, fade out and show greeting
-                            $('.vipps-success-text').fadeOut(500, function() {
-                                const hello = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.hello_greeting) ? wolve_vipps_translations.hello_greeting : 'Hei';
-                                $('.vipps-greeting-text').text(hello + ' ' + firstName).fadeIn(500, function() {
-                                    // After greeting is shown, wait 3 seconds then show benefits text
-                                    console.log('Greeting shown, scheduling benefits text...');
-                                    setTimeout(function() {
-                                        console.log('Showing benefits text...');
-                                        console.log('Benefits element exists:', $('.vipps-benefits-text').length > 0);
-                                        // First remove inline display:none, then fade in
-                                        $('.vipps-benefits-text').css('display', '').hide().fadeIn(500, function() {
-                                            console.log('Benefits text fade complete');
-                                        });
-                                    }, 3000);
+                    // Update message based on response
+                    $('.vipps-success-text').text(response.data.message);
+                    
+                    // Handle based on status
+                    if (response.data.status === 'existing_member') {
+                        // Member already exists - simpler flow
+                        // Optionally show greeting if we have name
+                        if (response.data.first_name) {
+                            setTimeout(function() {
+                                $('.vipps-success-text').fadeOut(500, function() {
+                                    const hello = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.hello_greeting) 
+                                        ? wolve_vipps_translations.hello_greeting 
+                                        : 'Hei';
+                                    $('.vipps-greeting-text').text(hello + ' ' + response.data.first_name).fadeIn(500);
                                 });
-                            });
-                        } else {
-                            // If no first name, show a generic welcome message
-                            $('.vipps-success-text').fadeOut(500, function() {
-                                const welcome = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.welcome_greeting) ? wolve_vipps_translations.welcome_greeting : 'Velkommen!';
-                                $('.vipps-greeting-text').text(welcome).fadeIn(500, function() {
-                                    // After welcome is shown, wait 3 seconds then show benefits text
-                                    console.log('Welcome shown, scheduling benefits text...');
-                                    setTimeout(function() {
-                                        console.log('Showing benefits text...');
-                                        console.log('Benefits element exists:', $('.vipps-benefits-text').length > 0);
-                                        // First remove inline display:none, then fade in
-                                        $('.vipps-benefits-text').css('display', '').hide().fadeIn(500, function() {
-                                            console.log('Benefits text fade complete');
-                                        });
-                                    }, 3000);
-                                });
-                            });
+                            }, 3000);
                         }
-                    }, 5000);
+                        
+                    } else if (response.data.status === 'new_member') {
+                        // New member - full animation flow
+                        setTimeout(function() {
+                            const firstName = response.data.first_name || '';
+                            console.log('First name from response:', firstName);
+                            
+                            if (firstName) {
+                                // If we have a first name, fade out and show greeting
+                                $('.vipps-success-text').fadeOut(500, function() {
+                                    const hello = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.hello_greeting) ? wolve_vipps_translations.hello_greeting : 'Hei';
+                                    $('.vipps-greeting-text').text(hello + ' ' + firstName).fadeIn(500, function() {
+                                        // After greeting is shown, wait 3 seconds then show benefits text
+                                        console.log('Greeting shown, scheduling benefits text...');
+                                        setTimeout(function() {
+                                            console.log('Showing benefits text...');
+                                            console.log('Benefits element exists:', $('.vipps-benefits-text').length > 0);
+                                            // First remove inline display:none, then fade in
+                                            $('.vipps-benefits-text').css('display', '').hide().fadeIn(500, function() {
+                                                console.log('Benefits text fade complete');
+                                            });
+                                        }, 3000);
+                                    });
+                                });
+                            } else {
+                                // If no first name, show a generic welcome message
+                                $('.vipps-success-text').fadeOut(500, function() {
+                                    const welcome = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.welcome_greeting) ? wolve_vipps_translations.welcome_greeting : 'Velkommen!';
+                                    $('.vipps-greeting-text').text(welcome).fadeIn(500, function() {
+                                        // After welcome is shown, wait 3 seconds then show benefits text
+                                        console.log('Welcome shown, scheduling benefits text...');
+                                        setTimeout(function() {
+                                            console.log('Showing benefits text...');
+                                            console.log('Benefits element exists:', $('.vipps-benefits-text').length > 0);
+                                            // First remove inline display:none, then fade in
+                                            $('.vipps-benefits-text').css('display', '').hide().fadeIn(500, function() {
+                                                console.log('Benefits text fade complete');
+                                            });
+                                        }, 3000);
+                                    });
+                                });
+                            }
+                        }, 5000);
+                    }
                     
                     // If we have a login token, reload page with token to trigger login
                     if (response.data.login_token) {

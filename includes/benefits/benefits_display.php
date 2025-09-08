@@ -20,16 +20,25 @@ function wolve_loyalty_display_benefits()
         return;
     }
 
-    ob_start(); ?>
+    ob_start(); 
+    
+    // Get custom benefits heading or use default
+    $default_heading = __('Your benefits', 'wolve-loyalty');
+    $benefits_heading = get_option('wolve_loyalty_benefits_heading', $default_heading);
+    
+    // Get custom no rewards text or use default
+    $default_no_rewards = __('Do not use my rewards', 'wolve-loyalty');
+    $no_rewards_text = get_option('wolve_loyalty_no_rewards_text', $default_no_rewards);
+    ?>
 
 <div class="wolve-loyalty-benefits-container">
-    <h3><?php esc_html_e( 'Your benefits', 'wolve-loyalty' ); ?></h3>
+    <h3><?php echo esc_html($benefits_heading); ?></h3>
     <label class="wolve-loyalty-benefit-item">
         <input type="radio" name="wolve_loyalty_benefit" value="0" data-wolve-loyalty-type="none"
             class="wolve-loyalty-benefit-use" checked>
         <div class="wolve-loyalty-benefit-details">
             <span
-                class="wolve-loyalty-benefit-title"><?php esc_html_e( 'Do not use my rewards', 'wolve-loyalty' ); ?></span>
+                class="wolve-loyalty-benefit-title"><?php echo esc_html($no_rewards_text); ?></span>
         </div>
     </label>
     <?php foreach ($wolve_loyalty_benefits['cashpoints'] as $index => $cashpoint): ?>

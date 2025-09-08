@@ -430,8 +430,9 @@ class Wolve_Vipps_Signup_Form {
         $vipps_result = $api->create_vipps_member($phone_number, $user_id);
 
         if ($vipps_result !== false) {
-            // Check if member already exists (200) or newly created (201)
-            $is_existing_member = isset($vipps_result['response_code']) && $vipps_result['response_code'] == 200;
+            // Check member status
+            $status = isset($vipps_result['status']) ? $vipps_result['status'] : 'new_member';
+            $is_existing_member = ($status === 'existing_member');
             
             // Extract user data from Vipps API response
             $vipps_data = isset($vipps_result['data']) ? $vipps_result['data'] : [];
@@ -508,17 +509,25 @@ class Wolve_Vipps_Signup_Form {
                 error_log('Wolve Loyalty: Created login token for user ID ' . $user_id);
             }
             
+            // If existing member and no first name from API, try to get from WordPress
+            if ($is_existing_member && empty($first_name) && $user_id) {
+                $wp_user = get_userdata($user_id);
+                if ($wp_user) {
+                    $first_name = $wp_user->first_name ?: get_user_meta($user_id, 'billing_first_name', true);
+                }
+            }
+            
             // Success response - different message based on new vs existing member
             $response = [
                 'success' => true,
+                'status' => $status,  // 'new_member' or 'existing_member'
                 'message' => $is_existing_member 
-                    ? __('Du er allerede medlem! Velkommen tilbake.', 'wolve-loyalty')  // "You're already a member! Welcome back."
-                    : __('Vipps registration initiated successfully!', 'wolve-loyalty'),
+                    ? __('Du er allerede medlem! Logg inn med Vipps i stedet.', 'wolve-loyalty')  // "You're already a member! Log in with Vipps instead."
+                    : __('Registrering fullført!', 'wolve-loyalty'),  // "Registration completed!"
                 'first_name' => $first_name,
                 'user_created' => $user_created,
                 'user_id' => $user_id,
-                'login_token' => $login_token,  // Send token to frontend
-                'already_member' => $is_existing_member  // Let frontend know if existing member
+                'login_token' => $login_token  // Send token to frontend
             ];
             
             // Log success with appropriate message
@@ -530,9 +539,9 @@ class Wolve_Vipps_Signup_Form {
             
             wp_send_json_success($response);
         } else {
-            // Error
-            error_log('Wolve Loyalty: Failed to initiate Vipps registration - ' . $phone_number);
-            wp_send_json_error(['message' => __('Failed to initiate Vipps registration. Please try again.', 'wolve-loyalty')]);
+            // API error (400 or other)
+            error_log('Wolve Loyalty: Failed to process Vipps registration - ' . $phone_number);
+            wp_send_json_error(['message' => __('Oisann, noe gikk galt', 'wolve-loyalty')]);
         }
     }
     
@@ -546,6 +555,7 @@ class Wolve_Vipps_Signup_Form {
                 'email_invalid' => __('Vennligst oppgi en gyldig e-postadresse', 'wolve-loyalty'),
                 'hello_greeting' => __('Hei', 'wolve-loyalty'),
                 'welcome_greeting' => __('Velkommen!', 'wolve-loyalty'),
+                'already_member_text' => __('Du er allerede medlem!', 'wolve-loyalty'),
                 'connection_error' => __('Tilkoblingsfeil. Sjekk internettforbindelsen og prøv igjen.', 'wolve-loyalty'),
                 'error_occurred' => __('En feil oppstod. Vennligst prøv igjen.', 'wolve-loyalty')
             ]);

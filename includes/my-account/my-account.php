@@ -10,7 +10,27 @@ class Wolve_Loyalty_My_Account {
   public function render_profile_shortcode( $atts ) {
     // 1) Ensure user is logged in
     if ( ! is_user_logged_in() ) {
-      return '<p>Please <a href="' . wp_login_url() . '">log in</a> to view your loyalty rewards.</p>';
+      // Get the custom login prompt message or use default
+      $default_prompt = __('Please [login_link]log in[/login_link] to view your loyalty rewards.', 'wolve-loyalty');
+      $login_prompt = get_option('wolve_loyalty_login_prompt', $default_prompt);
+      
+      // Get the login URL - use custom URL if set, otherwise use WordPress default
+      $custom_url = get_option('wolve_loyalty_login_url', '');
+      $login_url = !empty($custom_url) ? $custom_url : wp_login_url();
+      
+      // Process the message to replace [login_link]...[/login_link] with actual link
+      // First, escape the HTML to prevent XSS
+      $safe_prompt = esc_html($login_prompt);
+      
+      // Then replace the login link placeholder with actual HTML link
+      // This pattern matches [login_link]any text[/login_link]
+      $linked_prompt = preg_replace(
+        '/\[login_link\](.*?)\[\/login_link\]/i',
+        '<a href="' . esc_url($login_url) . '">$1</a>',
+        $safe_prompt
+      );
+      
+      return '<p>' . $linked_prompt . '</p>';
     }
 
     // 2) Get current user's phone number

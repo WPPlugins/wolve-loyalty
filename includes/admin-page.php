@@ -75,6 +75,10 @@ function wolve_loyalty_settings_page()
             class="nav-tab <?php echo esc_attr($tab === 'my-page' ? 'nav-tab-active' : ''); ?>">
             <?php esc_html_e('My Page', 'wolve-loyalty'); ?>
         </a>
+        <a href="<?php echo esc_url(add_query_arg(['page' => 'wolve-loyalty', 'tab' => 'benefits'])); ?>"
+            class="nav-tab <?php echo esc_attr($tab === 'benefits' ? 'nav-tab-active' : ''); ?>">
+            <?php esc_html_e('Benefits', 'wolve-loyalty'); ?>
+        </a>
     </h2>
     <?php
         if ($tab === 'general') {
@@ -254,6 +258,18 @@ function wolve_loyalty_settings_page()
             $success_messages[] = __('Welcome message updated', 'wolve-loyalty');
         }
         
+        // Save login prompt message
+        if (isset($_POST['wolve_loyalty_login_prompt'])) {
+            update_option('wolve_loyalty_login_prompt', sanitize_textarea_field(wp_unslash($_POST['wolve_loyalty_login_prompt'])));
+            $success_messages[] = __('Login prompt message updated', 'wolve-loyalty');
+        }
+        
+        // Save custom login URL
+        if (isset($_POST['wolve_loyalty_login_url'])) {
+            update_option('wolve_loyalty_login_url', esc_url_raw(wp_unslash($_POST['wolve_loyalty_login_url'])));
+            $success_messages[] = __('Login URL updated', 'wolve-loyalty');
+        }
+        
         // Save greeting format
         if (isset($_POST['wolve_loyalty_greeting_format'])) {
             update_option('wolve_loyalty_greeting_format', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_greeting_format'])));
@@ -292,6 +308,11 @@ function wolve_loyalty_settings_page()
     
     $default_greeting = __('Kjære %navn', 'wolve-loyalty');
     $greeting_format = get_option('wolve_loyalty_greeting_format', $default_greeting);
+    
+    $default_login_prompt = __('Please [login_link]log in[/login_link] to view your loyalty rewards.', 'wolve-loyalty');
+    $login_prompt = get_option('wolve_loyalty_login_prompt', $default_login_prompt);
+    
+    $login_url = get_option('wolve_loyalty_login_url', '');
     
     $bg   = get_option('wolve_bg_dark',    '#333333');
     $text = get_option('wolve_text_main',  '#ffffff');
@@ -342,6 +363,37 @@ function wolve_loyalty_settings_page()
                             </p>
                         </td>
                     </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_login_prompt"><?php esc_html_e('Login Prompt Message', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <textarea id="wolve_loyalty_login_prompt" 
+                                      name="wolve_loyalty_login_prompt" 
+                                      rows="2" 
+                                      cols="60" 
+                                      style="width: 100%; max-width: 600px;"><?php echo esc_textarea($login_prompt); ?></textarea>
+                            <p class="description">
+                                <?php esc_html_e('This message appears when a user is not logged in. Use [login_link]your text here[/login_link] to create a login link. Example: "Please [login_link]click here to sign in[/login_link] and view your rewards."', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_login_url"><?php esc_html_e('Login Page URL', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text" 
+                                   id="wolve_loyalty_login_url" 
+                                   name="wolve_loyalty_login_url" 
+                                   value="<?php echo esc_attr($login_url); ?>"
+                                   placeholder="<?php echo esc_attr(wp_login_url()); ?>"
+                                   style="width: 100%; max-width: 600px;">
+                            <p class="description">
+                                <?php esc_html_e('Optional: Custom login page URL. Leave empty to use the default WordPress login page. Example: /my-custom-login or https://example.com/login', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
                 </tbody>
             </table>
             
@@ -366,6 +418,88 @@ function wolve_loyalty_settings_page()
                     <tr>
                         <th scope="row"><label for="wolve_accent_gold"><?php esc_html_e('Coupon Accent (Gold)', 'wolve-loyalty'); ?></label></th>
                         <td><input type="text" id="wolve_accent_gold" name="wolve_accent_gold" class="wolve-color-field" data-css-var="--wolve-accent-gold" value="<?php echo esc_attr($gold); ?>" /></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </form>
+    
+    <?php
+        } elseif ($tab === 'benefits') {
+            ?>
+    <?php
+    // Handle save for benefits settings
+    if (isset($_POST['wolve_benefits_nonce']) && wp_verify_nonce($_POST['wolve_benefits_nonce'], 'save_wolve_benefits')) {
+        $updated = false;
+        
+        // Save benefits heading
+        if (isset($_POST['wolve_loyalty_benefits_heading'])) {
+            update_option('wolve_loyalty_benefits_heading', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_benefits_heading'])));
+            $updated = true;
+        }
+        
+        // Save no rewards text
+        if (isset($_POST['wolve_loyalty_no_rewards_text'])) {
+            update_option('wolve_loyalty_no_rewards_text', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_no_rewards_text'])));
+            $updated = true;
+        }
+        
+        if ($updated) {
+            add_settings_error('wolve_loyalty_benefits', 'settings_updated', 
+                __('Benefits settings saved successfully.', 'wolve-loyalty'), 'updated');
+        }
+    }
+    
+    // Get current values
+    $default_heading = __('Your benefits', 'wolve-loyalty');
+    $benefits_heading = get_option('wolve_loyalty_benefits_heading', $default_heading);
+    
+    $default_no_rewards = __('Do not use my rewards', 'wolve-loyalty');
+    $no_rewards_text = get_option('wolve_loyalty_no_rewards_text', $default_no_rewards);
+    ?>
+    
+    <form method="post">
+        <?php wp_nonce_field('save_wolve_benefits', 'wolve_benefits_nonce'); ?>
+        
+        <div style="margin-top: 20px; position: relative; max-width: 825px;">
+            <div style="position: absolute; top: 0; right: 0;">
+                <?php submit_button(__('Save Changes', 'wolve-loyalty'), 'primary', 'submit', false); ?>
+            </div>
+            
+            <h2 style="margin-top: 0; margin-right: 150px;"><?php esc_html_e('Benefits Settings', 'wolve-loyalty'); ?></h2>
+            <?php settings_errors('wolve_loyalty_benefits'); ?>
+            
+            <table class="form-table">
+                <tbody>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_benefits_heading"><?php esc_html_e('Benefits Heading', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text" 
+                                   id="wolve_loyalty_benefits_heading" 
+                                   name="wolve_loyalty_benefits_heading" 
+                                   value="<?php echo esc_attr($benefits_heading); ?>"
+                                   style="width: 100%; max-width: 400px;">
+                            <p class="description">
+                                <?php esc_html_e('This heading appears above the benefits selection on the checkout page.', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_no_rewards_text"><?php esc_html_e('No Rewards Text', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text" 
+                                   id="wolve_loyalty_no_rewards_text" 
+                                   name="wolve_loyalty_no_rewards_text" 
+                                   value="<?php echo esc_attr($no_rewards_text); ?>"
+                                   style="width: 100%; max-width: 400px;">
+                            <p class="description">
+                                <?php esc_html_e('Text for the option to not use any rewards at checkout.', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
                     </tr>
                 </tbody>
             </table>

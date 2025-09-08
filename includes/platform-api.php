@@ -254,13 +254,23 @@ class Wolve_Loyalty_PlatformAPI
         error_log('Vipps API Response Code: ' . $response_code);
         error_log('Vipps API Response Body: ' . $response_body);
 
-        // Check for success (200 or 201)
-        if ($response_code == 200 || $response_code == 201) {
+        // Clear status-based handling
+        if ($response_code == 201) {
+            // New member created
             $result = json_decode($response_body, true);
-            // Add response code to the result so we know if it's new or existing member
-            $result['response_code'] = $response_code;
+            $result['status'] = 'new_member';
+            $result['response_code'] = 201;
             return $result;
+            
+        } else if ($response_code == 200) {
+            // Member already exists
+            $result = json_decode($response_body, true) ?: [];
+            $result['status'] = 'existing_member';
+            $result['response_code'] = 200;
+            return $result;
+            
         } else {
+            // Any error (400 or other)
             error_log('Vipps API Error - Response Code: ' . $response_code);
             return false;
         }
