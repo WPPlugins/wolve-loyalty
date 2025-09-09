@@ -3,7 +3,7 @@ Contributors: josephnimoson,
 Tags: loyalty, rewards, customer-engagement
 Requires at least: 1.0.0
 Tested up to: 6.8.2
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,6 +51,9 @@ Yes, Wolve Loyalty fully integrates with WooCommerce for seamless rewards distri
 
 5. **Terms of service** - This section provides users with access to the Wolve Platform's legal documents, including the Terms of Service and Privacy Policy. These documents outline the rights and responsibilities of users and the platform, ensuring transparency in how data is managed and services are provided. Users can review the full details by following the link provided: [Terms of Service](https://wolve.ai/termsOfService).
 
+= 1.3.1 =
+- bug fixes. 
+
 = 1.3.0 =
 - More customization to forms, benefits.
 
@@ -96,6 +99,5 @@ Yes, Wolve Loyalty fully integrates with WooCommerce for seamless rewards distri
 = 1.0.2 =
 
 – Added support for woocommerce datavisualization.
-
 
 

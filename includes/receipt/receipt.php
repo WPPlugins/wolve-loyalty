@@ -11,7 +11,15 @@ class Wolve_Loyalty_Receipt
                 'name' => $product->get_name(),
                 'id' => (string) $product->get_id(),
                 'quantity' => $item->get_quantity(),
-                'price' => $item->get_total(),
+                'price' => $item->get_total() + $item->get_total_tax(),
+            ];
+        }
+        foreach ($order->get_items('shipping') as $item_id => $item) {
+            $items[] = [
+                'name' => 'Shipping',
+                'id' => 'shipping',
+                'quantity' => 1,
+                'price' => $item->get_total() + $item->get_total_tax(),
             ];
         }
 
