@@ -239,6 +239,17 @@
     margin: 0;
 }
 
+.vipps-success-text a {
+    color: var(--wolve-accent-mint);
+    text-decoration: underline;
+    transition: all 0.3s ease;
+}
+
+.vipps-success-text a:hover {
+    color: var(--wolve-accent-gold);
+    text-decoration: none;
+}
+
 .vipps-greeting-text {
     color: var(--wolve-text-main);
     font-size: 24px;

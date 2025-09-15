@@ -3,7 +3,7 @@ Contributors: josephnimoson,
 Tags: loyalty, rewards, customer-engagement
 Requires at least: 1.0.0
 Tested up to: 6.8.2
-Stable tag: 1.3.1
+Stable tag: 1.3.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -44,12 +44,15 @@ Yes, Wolve Loyalty fully integrates with WooCommerce for seamless rewards distri
 
 == Screenshots ==
 
-1. **Dashboard** - The Wolve Platform Dashboard is a critical component of the plugin, designed to track and analyze customer engagement and loyalty. It offers insights into key performance indicators such as loyalty engagement ratio, new and total membership counts, as well as revenue generated from members. The dashboard provides a detailed breakdown of product rankings, sales performance over time, and a graphical representation of membership trends, aiding in strategic decision-making.
-2. **Members** - This section provides a comprehensive overview of the member management features of the plugin. It allows users to view all members, add new members manually, or import members in bulk. The dashboard displays vital information such as customer names, contact details, and signup dates. The interface supports sorting and searching capabilities to manage a large number of members efficiently, making it an indispensable tool for businesses looking to enhance their customer relationship management strategies.
-3. **Programs** - This section of the Wolve Platform provides a robust loyalty program management system that allows users to create, manage, and monitor the effectiveness of their loyalty programs. The dashboard features interactive graphs and statistics that display loyalty program redemption rates. Users can choose between different types of loyalty programs such as stampcard, cashpoint etc. The intuitive interface is designed for easy navigation and efficiency, ensuring a streamlined loyaty program creation process.
-4. **APIConfiguration** - API settings for the plugin’s operation. Users must enter their unique API key in the designated field and save the settings to integrate the plugin with external services. This ensures secure data exchange and enhances functionality, allowing the plugin to perform optimally with the Wolve platform.
+1. **Program Builder** - Design your loyalty program in minutes. Choose a concept (points, tiers, stamp card, referrals), start from presets or fully customize rules, and layer on seasonal campaigns. Built for WordPress + WooCommerce—no code needed.
+2. **Email & SMS Integrations** - Connect Klaviyo, Mailchimp and other tools to trigger automated flows from loyalty events (points earned, tier changes, win-backs). Enrich messages with member data and send targeted SMS directly from your stack.
+3. **AI Copilot & Insights** - Always-on analysis turns store data into clear suggestions: new segments to target, perfectly timed campaigns, and next actions. Create audiences like “buys often but never redeems” with one click.
+4. **WooCommerce Setup** - Paste your store URL and click Connect. The plugin installs cleanly, scales easily, and includes an optional free trial—so you can be live in minutes.
+5. **Shopper Experience (End-to-End)** - Show points on product pages, give customers a My Loyalty page in their account, and let them redeem at checkout without leaving the flow. A complete earn-and-burn experience for WooCommerce.
+6. **Support** - Fast, live support available 24/7 across time zones. Get help with onboarding, best-practice playbooks, and optimization whenever you need it.
 
-5. **Terms of service** - This section provides users with access to the Wolve Platform's legal documents, including the Terms of Service and Privacy Policy. These documents outline the rights and responsibilities of users and the platform, ensuring transparency in how data is managed and services are provided. Users can review the full details by following the link provided: [Terms of Service](https://wolve.ai/termsOfService).
+= 1.3.2 =
+- Security updates, vipps form update. 
 
 = 1.3.1 =
 - bug fixes. 
@@ -99,5 +102,3 @@ Yes, Wolve Loyalty fully integrates with WooCommerce for seamless rewards distri
 = 1.0.2 =
 
 – Added support for woocommerce datavisualization.
-
-

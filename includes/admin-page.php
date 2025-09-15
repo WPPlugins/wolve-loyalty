@@ -79,6 +79,10 @@ function wolve_loyalty_settings_page()
             class="nav-tab <?php echo esc_attr($tab === 'benefits' ? 'nav-tab-active' : ''); ?>">
             <?php esc_html_e('Benefits', 'wolve-loyalty'); ?>
         </a>
+        <a href="<?php echo esc_url(add_query_arg(['page' => 'wolve-loyalty', 'tab' => 'vipps'])); ?>"
+            class="nav-tab <?php echo esc_attr($tab === 'vipps' ? 'nav-tab-active' : ''); ?>">
+            <?php esc_html_e('Vipps', 'wolve-loyalty'); ?>
+        </a>
     </h2>
     <?php
         if ($tab === 'general') {
@@ -505,7 +509,76 @@ function wolve_loyalty_settings_page()
             </table>
         </div>
     </form>
-    
+
+    <?php
+        } elseif ($tab === 'vipps') {
+            ?>
+    <?php
+    // Handle save for Vipps settings
+    if (isset($_POST['wolve_vipps_nonce']) && wp_verify_nonce($_POST['wolve_vipps_nonce'], 'save_wolve_vipps')) {
+        $updated = false;
+
+        // Save Vipps login URL
+        if (isset($_POST['wolve_loyalty_vipps_login_url'])) {
+            update_option('wolve_loyalty_vipps_login_url', esc_url_raw(wp_unslash($_POST['wolve_loyalty_vipps_login_url'])));
+            $updated = true;
+        }
+
+        if ($updated) {
+            add_settings_error('wolve_loyalty_vipps', 'settings_updated',
+                __('Vipps settings saved successfully.', 'wolve-loyalty'), 'updated');
+        }
+    }
+
+    // Get current values
+    $vipps_login_url = get_option('wolve_loyalty_vipps_login_url', '');
+    ?>
+
+    <form method="post">
+        <?php wp_nonce_field('save_wolve_vipps', 'wolve_vipps_nonce'); ?>
+
+        <div style="margin-top: 20px; position: relative; max-width: 825px;">
+            <div style="position: absolute; top: 0; right: 0;">
+                <?php submit_button(__('Save Changes', 'wolve-loyalty'), 'primary', 'submit', false); ?>
+            </div>
+
+            <h2 style="margin-top: 0; margin-right: 150px;"><?php esc_html_e('Vipps Settings', 'wolve-loyalty'); ?></h2>
+            <?php settings_errors('wolve_loyalty_vipps'); ?>
+
+            <table class="form-table">
+                <tbody>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_vipps_login_url"><?php esc_html_e('Vipps Member Login URL', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text"
+                                   id="wolve_loyalty_vipps_login_url"
+                                   name="wolve_loyalty_vipps_login_url"
+                                   value="<?php echo esc_attr($vipps_login_url); ?>"
+                                   placeholder="<?php echo esc_attr(wp_login_url()); ?>"
+                                   style="width: 100%; max-width: 600px;">
+                            <p class="description">
+                                <?php esc_html_e('The URL where existing members should be redirected when they try to sign up again. This link will appear in the message "Du er allerede medlem! Trykk HER for å logge inn." Leave empty to use the default WordPress login page.', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <hr style="margin: 30px 0;">
+
+            <h3><?php esc_html_e('Usage Information', 'wolve-loyalty'); ?></h3>
+            <p><?php esc_html_e('When a user who is already a member tries to sign up through the Vipps form, they will see a message with a clickable link. The link will redirect them to the URL configured above.', 'wolve-loyalty'); ?></p>
+            <p><?php esc_html_e('Example URLs:', 'wolve-loyalty'); ?></p>
+            <ul style="list-style-type: disc; margin-left: 20px;">
+                <li><code>/my-account</code> - <?php esc_html_e('WooCommerce My Account page', 'wolve-loyalty'); ?></li>
+                <li><code>/login</code> - <?php esc_html_e('Custom login page', 'wolve-loyalty'); ?></li>
+                <li><code>https://example.com/member-login</code> - <?php esc_html_e('Full URL to any page', 'wolve-loyalty'); ?></li>
+            </ul>
+        </div>
+    </form>
+
     <?php
         }
         ?>

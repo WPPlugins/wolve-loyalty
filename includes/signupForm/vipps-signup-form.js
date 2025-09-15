@@ -97,9 +97,10 @@ jQuery(document).ready(function($) {
                     
                     // Log the response for debugging
                     console.log('Vipps success response:', response.data);
-                    
-                    // Update message based on response
-                    $('.vipps-success-text').text(response.data.message);
+
+                    // Always render the server message as HTML (PHP sanitizes it)
+                    const msg = response?.data?.message || '';
+                    $('.vipps-success-text').html(msg);
                     
                     // Handle based on status
                     if (response.data.status === 'existing_member') {

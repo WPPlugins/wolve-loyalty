@@ -140,129 +140,131 @@ class Wolve_Vipps_Signup_Form {
 
         ob_start();
         ?>
-        <div class="wolve-vipps-signup-container">
-            <?php if (!empty($atts['form_title']) && !is_user_logged_in()): ?>
-                <h2 class="wolve-signup-title"><?php echo esc_html($atts['form_title']); ?></h2>
-            <?php endif; ?>
-            
-            <?php if (!empty($atts['form_description'])): ?>
-                <p class="wolve-signup-description"><?php echo esc_html($atts['form_description']); ?></p>
-            <?php endif; ?>
+<div class="wolve-vipps-signup-container">
+    <?php if (!empty($atts['form_title']) && !is_user_logged_in()): ?>
+    <h2 class="wolve-signup-title"><?php echo esc_html($atts['form_title']); ?></h2>
+    <?php endif; ?>
 
-            <?php if (!is_user_logged_in()): ?>
-            <!-- Tab Navigation -->
-            <div class="wolve-vipps-tabs">
-                <button type="button" class="wolve-tab-button active" data-tab="vipps">
-                    <?php esc_html_e('Logg inn med Vipps', 'wolve-loyalty'); ?>
-                </button>
-                <button type="button" class="wolve-tab-button" data-tab="without-vipps">
-                    <?php esc_html_e('Logg inn uten Vipps', 'wolve-loyalty'); ?>
-                </button>
-            </div>
-            <?php endif; ?>
+    <?php if (!empty($atts['form_description'])): ?>
+    <p class="wolve-signup-description"><?php echo esc_html($atts['form_description']); ?></p>
+    <?php endif; ?>
 
-            <div id="wolve-signup-messages" class="wolve-messages"></div>
+    <?php if (!is_user_logged_in()): ?>
+    <!-- Tab Navigation -->
+    <div class="wolve-vipps-tabs">
+        <button type="button" class="wolve-tab-button active" data-tab="vipps">
+            <?php esc_html_e('Bli medlem med Vipps', 'wolve-loyalty'); ?>
+        </button>
+        <button type="button" class="wolve-tab-button" data-tab="without-vipps">
+            <?php esc_html_e('Bli medlem uten Vipps', 'wolve-loyalty'); ?>
+        </button>
+    </div>
+    <?php endif; ?>
 
-            <!-- Vipps Tab Content -->
-            <div class="wolve-tab-content" id="vipps-tab">
-                <?php if (is_user_logged_in()): ?>
-                    <?php 
+    <div id="wolve-signup-messages" class="wolve-messages"></div>
+
+    <!-- Vipps Tab Content -->
+    <div class="wolve-tab-content" id="vipps-tab">
+        <?php if (is_user_logged_in()): ?>
+        <?php 
                     // Get logged-in user's display name
                     $logged_in_user = wp_get_current_user();
                     $display_name = $logged_in_user->display_name ?: $logged_in_user->first_name ?: __('Member', 'wolve-loyalty');
                     ?>
-                    <!-- Show success state directly for logged-in users -->
-                    <div class="vipps-states" style="display: block;">
-                        <div class="vipps-success-state" style="display: block;">
-                            <div class="vipps-checkmark">✓</div>
-                            <p class="vipps-greeting-text"><?php esc_html_e('Hei', 'wolve-loyalty'); ?> <?php echo esc_html($display_name); ?></p>
-                            <p class="vipps-benefits-text"><?php esc_html_e('For å bruke eventuelle fordeler kan du gå til kassen', 'wolve-loyalty'); ?></p>
-                        </div>
-                    </div>
-                <?php else: ?>
-                <form class="wolve-signup-form wolve-vipps-form">
-                    <?php wp_nonce_field('wolve_signup_nonce', 'wolve_vipps_nonce_field'); ?>
-                    
-                    <input type="hidden" name="visible_fields" value="phone_number">
-                    <input type="hidden" name="redirect_url" value="<?php echo esc_attr($atts['redirect_url']); ?>">
-                    <input type="hidden" name="success_message" value="<?php echo esc_attr($atts['success_message']); ?>">
-                    
-                    <!-- Phone Number Field with Country Code -->
-                    <div class="wolve-form-field wolve-field-phone_number">
-                        <label>
-                            <?php echo esc_html($this->default_fields['phone_number']['label']); ?>
-                            <span class="required">*</span>
-                        </label>
-                        <div class="wolve-phone-input-group">
-                            <select name="phone_country_code" id="vipps_phone_country_code" class="wolve-country-code-select" required>
-                                <option value="+47">🇳🇴 +47</option>
-                                <option value="+46">🇸🇪 +46</option>
-                                <option value="+45">🇩🇰 +45</option>
-                                <option value="+358">🇫🇮 +358</option>
-                            </select>
-                            <input type="tel" 
-                                   name="phone_number" 
-                                   id="vipps_phone_number"
-                                   placeholder="123 45 678"
-                                   required>
-                        </div>
-                        <span class="wolve-field-error" id="error-vipps-phone_number"></span>
-                    </div>
+        <!-- Show success state directly for logged-in users -->
+        <div class="vipps-states" style="display: block;">
+            <div class="vipps-success-state" style="display: block;">
+                <div class="vipps-checkmark">✓</div>
+                <p class="vipps-greeting-text"><?php esc_html_e('Hei', 'wolve-loyalty'); ?>
+                    <?php echo esc_html($display_name); ?></p>
+                <p class="vipps-benefits-text">
+                    <?php esc_html_e('For å bruke eventuelle fordeler kan du gå til kassen', 'wolve-loyalty'); ?></p>
+            </div>
+        </div>
+        <?php else: ?>
+        <form class="wolve-signup-form wolve-vipps-form">
+            <?php wp_nonce_field('wolve_signup_nonce', 'wolve_vipps_nonce_field'); ?>
 
-                    <?php if (!empty($atts['marketing_consent_notice'])): ?>
-                        <div class="wolve-marketing-consent">
-                            <?php echo esc_html($atts['marketing_consent_notice']); ?>
-                        </div>
-                    <?php endif; ?>
+            <input type="hidden" name="visible_fields" value="phone_number">
+            <input type="hidden" name="redirect_url" value="<?php echo esc_attr($atts['redirect_url']); ?>">
+            <input type="hidden" name="success_message" value="<?php echo esc_attr($atts['success_message']); ?>">
 
-                    <div class="wolve-form-submit">
-                        <button type="submit" class="wolve-signup-button">
-                            <span class="button-text"><?php echo esc_html($atts['vipps_button_text']); ?></span>
-                            <span class="button-loader" style="display: none;">
-                                <svg class="wolve-spinner" viewBox="0 0 50 50">
-                                    <circle class="path" cx="25" cy="25" r="20" fill="none" stroke-width="5"></circle>
-                                </svg>
-                            </span>
-                        </button>
-                    </div>
-                </form>
-                
-                <!-- Vipps States Container -->
-                <div class="vipps-states" style="display: none;">
-                    <!-- Loading state -->
-                    <div class="vipps-loading-state" style="display: none;">
-                        <div class="loader"></div>
-                        <p class="vipps-loading-text"><?php esc_html_e('Åpne Vipps-appen for å godta forespørselen', 'wolve-loyalty'); ?></p>
-                    </div>
-                    
-                    <!-- Success state -->
-                    <div class="vipps-success-state" style="display: none;">
-                        <div class="vipps-checkmark">✓</div>
-                        <p class="vipps-success-text"><?php esc_html_e('Registrering fullført', 'wolve-loyalty'); ?></p>
-                        <p class="vipps-greeting-text" style="display: none;"></p>
-                        <p class="vipps-benefits-text" style="display: none;"><?php esc_html_e('For å bruke eventuelle fordeler kan du gå til kassen', 'wolve-loyalty'); ?></p>
-                    </div>
-                    
-                    <!-- Error state -->
-                    <div class="vipps-error-state" style="display: none;">
-                        <p class="vipps-error-text"><?php esc_html_e('Oisann, noe gikk galt', 'wolve-loyalty'); ?></p>
-                        <button type="button" class="vipps-try-again-btn"><?php esc_html_e('Prøv igjen', 'wolve-loyalty'); ?></button>
-                    </div>
+            <!-- Phone Number Field with Country Code -->
+            <div class="wolve-form-field wolve-field-phone_number">
+                <label>
+                    <?php echo esc_html($this->default_fields['phone_number']['label']); ?>
+                    <span class="required">*</span>
+                </label>
+                <div class="wolve-phone-input-group">
+                    <select name="phone_country_code" id="vipps_phone_country_code" class="wolve-country-code-select"
+                        required>
+                        <option value="+47">🇳🇴 +47</option>
+                        <option value="+46">🇸🇪 +46</option>
+                        <option value="+45">🇩🇰 +45</option>
+                        <option value="+358">🇫🇮 +358</option>
+                    </select>
+                    <input type="tel" name="phone_number" id="vipps_phone_number" placeholder="123 45 678" required>
                 </div>
-                <?php endif; // End of logged-in check ?>
+                <span class="wolve-field-error" id="error-vipps-phone_number"></span>
             </div>
 
-            <!-- Without Vipps Tab Content -->
-            <div class="wolve-tab-content" id="without-vipps-tab" style="display: none;">
-                <form class="wolve-signup-form wolve-full-form">
-                    <?php wp_nonce_field('wolve_signup_nonce', 'wolve_full_nonce_field'); ?>
-                    
-                    <input type="hidden" name="visible_fields" value="<?php echo esc_attr(implode(',', $visible_fields)); ?>">
-                    <input type="hidden" name="redirect_url" value="<?php echo esc_attr($atts['redirect_url']); ?>">
-                    <input type="hidden" name="success_message" value="<?php echo esc_attr($atts['success_message']); ?>">
+            <?php if (!empty($atts['marketing_consent_notice'])): ?>
+            <div class="wolve-marketing-consent">
+                <?php echo esc_html($atts['marketing_consent_notice']); ?>
+            </div>
+            <?php endif; ?>
 
-                    <?php foreach ($visible_fields as $field_name): ?>
-                        <?php 
+            <div class="wolve-form-submit">
+                <button type="submit" class="wolve-signup-button">
+                    <span class="button-text"><?php echo esc_html($atts['vipps_button_text']); ?></span>
+                    <span class="button-loader" style="display: none;">
+                        <svg class="wolve-spinner" viewBox="0 0 50 50">
+                            <circle class="path" cx="25" cy="25" r="20" fill="none" stroke-width="5"></circle>
+                        </svg>
+                    </span>
+                </button>
+            </div>
+        </form>
+
+        <!-- Vipps States Container -->
+        <div class="vipps-states" style="display: none;">
+            <!-- Loading state -->
+            <div class="vipps-loading-state" style="display: none;">
+                <div class="loader"></div>
+                <p class="vipps-loading-text">
+                    <?php esc_html_e('Åpne Vipps-appen for å godta forespørselen', 'wolve-loyalty'); ?></p>
+            </div>
+
+            <!-- Success state -->
+            <div class="vipps-success-state" style="display: none;">
+                <div class="vipps-checkmark">✓</div>
+                <p class="vipps-success-text"><?php esc_html_e('Registrering fullført', 'wolve-loyalty'); ?></p>
+                <p class="vipps-greeting-text" style="display: none;"></p>
+                <p class="vipps-benefits-text" style="display: none;">
+                    <?php esc_html_e('For å bruke eventuelle fordeler kan du gå til kassen', 'wolve-loyalty'); ?></p>
+            </div>
+
+            <!-- Error state -->
+            <div class="vipps-error-state" style="display: none;">
+                <p class="vipps-error-text"><?php esc_html_e('Oisann, noe gikk galt', 'wolve-loyalty'); ?></p>
+                <button type="button"
+                    class="vipps-try-again-btn"><?php esc_html_e('Prøv igjen', 'wolve-loyalty'); ?></button>
+            </div>
+        </div>
+        <?php endif; // End of logged-in check ?>
+    </div>
+
+    <!-- Without Vipps Tab Content -->
+    <div class="wolve-tab-content" id="without-vipps-tab" style="display: none;">
+        <form class="wolve-signup-form wolve-full-form">
+            <?php wp_nonce_field('wolve_signup_nonce', 'wolve_full_nonce_field'); ?>
+
+            <input type="hidden" name="visible_fields" value="<?php echo esc_attr(implode(',', $visible_fields)); ?>">
+            <input type="hidden" name="redirect_url" value="<?php echo esc_attr($atts['redirect_url']); ?>">
+            <input type="hidden" name="success_message" value="<?php echo esc_attr($atts['success_message']); ?>">
+
+            <?php foreach ($visible_fields as $field_name): ?>
+            <?php 
                         $field_config = $this->get_field_config($field_name, $visible_fields, $required_fields);
                         if (!$field_config) continue;
                         
@@ -270,63 +272,57 @@ class Wolve_Vipps_Signup_Form {
                         $is_required = in_array($field_name, $required_fields) || $field_config['required'];
                         ?>
 
-                        <div class="wolve-form-field wolve-field-<?php echo esc_attr($field_name); ?>">
-                            <?php if ($field_config['type'] === 'checkbox'): ?>
-                                <label class="wolve-checkbox-label">
-                                    <input type="checkbox" 
-                                           name="<?php echo esc_attr($field_name); ?>" 
-                                           id="full_<?php echo esc_attr($field_name); ?>"
-                                           value="1"
-                                           <?php checked($field_value, '1'); ?>>
-                                    <span><?php echo esc_html($field_config['label']); ?></span>
-                                </label>
-                            <?php elseif ($field_config['type'] === 'select'): ?>
-                                <label for="full_<?php echo esc_attr($field_name); ?>">
-                                    <?php echo esc_html($field_config['label']); ?>
-                                    <?php if ($is_required): ?><span class="required">*</span><?php endif; ?>
-                                </label>
-                                <select name="<?php echo esc_attr($field_name); ?>" 
-                                        id="full_<?php echo esc_attr($field_name); ?>"
-                                        <?php if ($is_required): ?>required<?php endif; ?>>
-                                    <option value=""><?php echo esc_html($field_config['placeholder']); ?></option>
-                                    <?php echo $this->get_country_options($field_value); ?>
-                                </select>
-                            <?php else: ?>
-                                <label for="full_<?php echo esc_attr($field_name); ?>">
-                                    <?php echo esc_html($field_config['label']); ?>
-                                    <?php if ($is_required): ?><span class="required">*</span><?php endif; ?>
-                                </label>
-                                <input type="<?php echo esc_attr($field_config['type']); ?>" 
-                                       name="<?php echo esc_attr($field_name); ?>" 
-                                       id="full_<?php echo esc_attr($field_name); ?>"
-                                       placeholder="<?php echo esc_attr($field_config['placeholder']); ?>"
-                                       value="<?php echo esc_attr($field_value); ?>"
-                                       <?php if ($is_required): ?>required<?php endif; ?>>
-                            <?php endif; ?>
-                            <span class="wolve-field-error" id="error-full_<?php echo esc_attr($field_name); ?>"></span>
-                        </div>
-                    <?php endforeach; ?>
-
-                    <?php if (!empty($atts['marketing_consent_notice'])): ?>
-                        <div class="wolve-marketing-consent">
-                            <?php echo esc_html($atts['marketing_consent_notice']); ?>
-                        </div>
-                    <?php endif; ?>
-
-                    <div class="wolve-form-submit">
-                        <button type="submit" class="wolve-signup-button">
-                            <span class="button-text"><?php echo esc_html($atts['button_text']); ?></span>
-                            <span class="button-loader" style="display: none;">
-                                <svg class="wolve-spinner" viewBox="0 0 50 50">
-                                    <circle class="path" cx="25" cy="25" r="20" fill="none" stroke-width="5"></circle>
-                                </svg>
-                            </span>
-                        </button>
-                    </div>
-                </form>
+            <div class="wolve-form-field wolve-field-<?php echo esc_attr($field_name); ?>">
+                <?php if ($field_config['type'] === 'checkbox'): ?>
+                <label class="wolve-checkbox-label">
+                    <input type="checkbox" name="<?php echo esc_attr($field_name); ?>"
+                        id="full_<?php echo esc_attr($field_name); ?>" value="1" <?php checked($field_value, '1'); ?>>
+                    <span><?php echo esc_html($field_config['label']); ?></span>
+                </label>
+                <?php elseif ($field_config['type'] === 'select'): ?>
+                <label for="full_<?php echo esc_attr($field_name); ?>">
+                    <?php echo esc_html($field_config['label']); ?>
+                    <?php if ($is_required): ?><span class="required">*</span><?php endif; ?>
+                </label>
+                <select name="<?php echo esc_attr($field_name); ?>" id="full_<?php echo esc_attr($field_name); ?>"
+                    <?php if ($is_required): ?>required<?php endif; ?>>
+                    <option value=""><?php echo esc_html($field_config['placeholder']); ?></option>
+                    <?php echo $this->get_country_options($field_value); ?>
+                </select>
+                <?php else: ?>
+                <label for="full_<?php echo esc_attr($field_name); ?>">
+                    <?php echo esc_html($field_config['label']); ?>
+                    <?php if ($is_required): ?><span class="required">*</span><?php endif; ?>
+                </label>
+                <input type="<?php echo esc_attr($field_config['type']); ?>" name="<?php echo esc_attr($field_name); ?>"
+                    id="full_<?php echo esc_attr($field_name); ?>"
+                    placeholder="<?php echo esc_attr($field_config['placeholder']); ?>"
+                    value="<?php echo esc_attr($field_value); ?>" <?php if ($is_required): ?>required<?php endif; ?>>
+                <?php endif; ?>
+                <span class="wolve-field-error" id="error-full_<?php echo esc_attr($field_name); ?>"></span>
             </div>
-        </div>
-        <?php
+            <?php endforeach; ?>
+
+            <?php if (!empty($atts['marketing_consent_notice'])): ?>
+            <div class="wolve-marketing-consent">
+                <?php echo esc_html($atts['marketing_consent_notice']); ?>
+            </div>
+            <?php endif; ?>
+
+            <div class="wolve-form-submit">
+                <button type="submit" class="wolve-signup-button">
+                    <span class="button-text"><?php echo esc_html($atts['button_text']); ?></span>
+                    <span class="button-loader" style="display: none;">
+                        <svg class="wolve-spinner" viewBox="0 0 50 50">
+                            <circle class="path" cx="25" cy="25" r="20" fill="none" stroke-width="5"></circle>
+                        </svg>
+                    </span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php
         return ob_get_clean();
     }
 
@@ -433,6 +429,8 @@ class Wolve_Vipps_Signup_Form {
             // Check member status
             $status = isset($vipps_result['status']) ? $vipps_result['status'] : 'new_member';
             $is_existing_member = ($status === 'existing_member');
+
+            if (!$is_existing_member) {
             
             // Extract user data from Vipps API response
             $vipps_data = isset($vipps_result['data']) ? $vipps_result['data'] : [];
@@ -508,36 +506,44 @@ class Wolve_Vipps_Signup_Form {
                 
                 error_log('Wolve Loyalty: Created login token for user ID ' . $user_id);
             }
-            
-            // If existing member and no first name from API, try to get from WordPress
-            if ($is_existing_member && empty($first_name) && $user_id) {
-                $wp_user = get_userdata($user_id);
-                if ($wp_user) {
-                    $first_name = $wp_user->first_name ?: get_user_meta($user_id, 'billing_first_name', true);
-                }
-            }
-            
+
             // Success response - different message based on new vs existing member
             $response = [
                 'success' => true,
                 'status' => $status,  // 'new_member' or 'existing_member'
-                'message' => $is_existing_member 
-                    ? __('Du er allerede medlem! Logg inn med Vipps i stedet.', 'wolve-loyalty')  // "You're already a member! Log in with Vipps instead."
-                    : __('Registrering fullført!', 'wolve-loyalty'),  // "Registration completed!"
+                'message' =>
+                     __('Registrering fullført!', 'wolve-loyalty'),  // "Registration completed!"
                 'first_name' => $first_name,
                 'user_created' => $user_created,
                 'user_id' => $user_id,
                 'login_token' => $login_token  // Send token to frontend
             ];
-            
-            // Log success with appropriate message
-            if ($is_existing_member) {
-                error_log('Wolve Loyalty: Existing member logged in via Vipps - Phone: ' . $phone_number . ', WP User ID: ' . $user_id);
-            } else {
+
                 error_log('Wolve Loyalty: New Vipps registration completed - Phone: ' . $phone_number . ', WP User ID: ' . $user_id);
-            }
             
             wp_send_json_success($response);
+        } else {
+            // Get the configured Vipps login URL, or use default WordPress login URL
+            $vipps_login_url = get_option('wolve_loyalty_vipps_login_url', '');
+            if (empty($vipps_login_url)) {
+                $vipps_login_url = wp_login_url();
+            }
+
+            // translators: %s is the login URL
+            $message = sprintf(
+                __('Du er allerede medlem! Trykk <a href="%s" target="_blank" rel="noopener noreferrer">HER</a> for å logge inn.', 'wolve-loyalty'),
+                esc_url($vipps_login_url)
+            );
+
+            // allow safe tags (keeps href/target/rel)
+            $message = wp_kses($message, ['a' => ['href' => true, 'target' => true, 'rel' => true]]);
+
+            wp_send_json_success([
+                'status'  => 'existing_member',
+                'message' => $message,
+            ]);
+        }
+            
         } else {
             // API error (400 or other)
             error_log('Wolve Loyalty: Failed to process Vipps registration - ' . $phone_number);

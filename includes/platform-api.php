@@ -259,14 +259,14 @@ class Wolve_Loyalty_PlatformAPI
             // New member created
             $result = json_decode($response_body, true);
             $result['status'] = 'new_member';
-            $result['response_code'] = 201;
+            $result['response_code'] = $response_code;
             return $result;
             
-        } else if ($response_code == 200) {
+        } else if ($response_code == 409 || $response_code == 200) {
             // Member already exists
             $result = json_decode($response_body, true) ?: [];
             $result['status'] = 'existing_member';
-            $result['response_code'] = 200;
+            $result['response_code'] = $response_code;
             return $result;
             
         } else {
