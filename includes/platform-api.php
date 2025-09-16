@@ -223,7 +223,7 @@ class Wolve_Loyalty_PlatformAPI
             'phoneNumber' => $phone_number,
             'pos' => 'woocommerce'  // Always include POS for WooCommerce source
         ];
-        
+
         // Add external_id if provided
         if ($external_id) {
             $data['externalId'] = strval($external_id);
@@ -261,17 +261,70 @@ class Wolve_Loyalty_PlatformAPI
             $result['status'] = 'new_member';
             $result['response_code'] = $response_code;
             return $result;
-            
+
         } else if ($response_code == 409 || $response_code == 200) {
             // Member already exists
             $result = json_decode($response_body, true) ?: [];
             $result['status'] = 'existing_member';
             $result['response_code'] = $response_code;
             return $result;
-            
+
         } else {
             // Any error (400 or other)
             error_log('Vipps API Error - Response Code: ' . $response_code);
+            return false;
+        }
+    }
+
+    public function get_loyalty_programs()
+    {
+        // Check for cached data first (5 minutes cache)
+        $cache_key = 'wolve_loyalty_programs_cache';
+        $cached_data = get_transient($cache_key);
+
+        if ($cached_data !== false) {
+            return $cached_data;
+        }
+
+        // Endpoint URL for fetching loyalty programs
+        $api_url = $this->base_url . '/company/loyalty-programs';
+
+        // Log the API call
+        error_log('Fetching loyalty programs from API');
+
+        // Send the GET request
+        $response = wp_remote_get($api_url, [
+            'headers' => [
+                'key' => $this->api_key
+            ],
+            'timeout' => 15,
+        ]);
+
+        // Check for errors
+        if (is_wp_error($response)) {
+            error_log('Error fetching loyalty programs: ' . $response->get_error_message());
+            return false;
+        }
+
+        // Get response code and body
+        $response_code = wp_remote_retrieve_response_code($response);
+        $response_body = wp_remote_retrieve_body($response);
+
+        error_log('Loyalty Programs API Response Code: ' . $response_code);
+        error_log('Loyalty Programs API Response Body: ' . $response_body);
+
+        if ($response_code == 200) {
+            $result = json_decode($response_body, true);
+
+            // Extract the data array from the response
+            $programs = isset($result['data']) ? $result['data'] : $result;
+
+            // Cache the successful response for 5 minutes
+            set_transient($cache_key, $programs, 300);
+
+            return $programs;
+        } else {
+            error_log('Failed to fetch loyalty programs. Response code: ' . $response_code);
             return false;
         }
     }

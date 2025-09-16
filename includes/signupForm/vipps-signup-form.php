@@ -113,6 +113,7 @@ class Wolve_Vipps_Signup_Form {
             'button_text' => $admin_defaults['button_text'],
             'vipps_button_text' => __('Bli medlem med Vipps', 'wolve-loyalty'),
             'success_message' => $admin_defaults['success_message'],
+            'already_member_message' => isset($admin_defaults['already_member_message']) ? $admin_defaults['already_member_message'] : __('Du er allerede medlem av vår kundeklubb!', 'wolve-loyalty'),
             'redirect_url' => '',
             'form_title' => $admin_defaults['form_title'],
             'form_description' => $admin_defaults['form_description'],
@@ -262,6 +263,7 @@ class Wolve_Vipps_Signup_Form {
             <input type="hidden" name="visible_fields" value="<?php echo esc_attr(implode(',', $visible_fields)); ?>">
             <input type="hidden" name="redirect_url" value="<?php echo esc_attr($atts['redirect_url']); ?>">
             <input type="hidden" name="success_message" value="<?php echo esc_attr($atts['success_message']); ?>">
+            <input type="hidden" name="already_member_message" value="<?php echo esc_attr($atts['already_member_message']); ?>">
 
             <?php foreach ($visible_fields as $field_name): ?>
             <?php 

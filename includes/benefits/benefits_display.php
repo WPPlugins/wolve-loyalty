@@ -16,7 +16,8 @@ function wolve_loyalty_display_benefits()
 
     // Check if data is retrieved
     if (empty($wolve_loyalty_benefits)) {
-        echo '<p>' . esc_html__( 'No available rewards at this time.', 'wolve-loyalty' ) . '</p>';
+        $no_available_rewards_text = get_option('wolve_loyalty_no_available_rewards_text', __('No available rewards at this time.', 'wolve-loyalty'));
+        echo '<p>' . esc_html($no_available_rewards_text) . '</p>';
         return;
     }
 

@@ -40,7 +40,9 @@ function wolve_loyalty_menu()
         'Wolve Loyalty', // Menu title
         'manage_options', // Capability
         'wolve-loyalty', // Menu slug
-        'wolve_loyalty_settings_page' // Callback function
+        'wolve_loyalty_settings_page', // Callback function
+        'dashicons-heart', // Icon - heart for loyalty/love theme
+        30 // Position in menu
     );
 }
 
@@ -235,6 +237,11 @@ function wolve_loyalty_settings_page()
                     <td><code>success_message</code></td>
                     <td><?php esc_html_e('Message shown after successful signup', 'wolve-loyalty'); ?></td>
                     <td><code>"Thank you for joining!"</code></td>
+                </tr>
+                <tr>
+                    <td><code>already_member_message</code></td>
+                    <td><?php esc_html_e('Message shown when already a member', 'wolve-loyalty'); ?></td>
+                    <td><code>"You are already a member!"</code></td>
                 </tr>
                 <tr>
                     <td><code>redirect_url</code></td>
@@ -435,21 +442,60 @@ function wolve_loyalty_settings_page()
     // Handle save for benefits settings
     if (isset($_POST['wolve_benefits_nonce']) && wp_verify_nonce($_POST['wolve_benefits_nonce'], 'save_wolve_benefits')) {
         $updated = false;
-        
+
         // Save benefits heading
         if (isset($_POST['wolve_loyalty_benefits_heading'])) {
             update_option('wolve_loyalty_benefits_heading', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_benefits_heading'])));
             $updated = true;
         }
-        
+
         // Save no rewards text
         if (isset($_POST['wolve_loyalty_no_rewards_text'])) {
             update_option('wolve_loyalty_no_rewards_text', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_no_rewards_text'])));
             $updated = true;
         }
-        
+
+        // Save no available rewards text
+        if (isset($_POST['wolve_loyalty_no_available_rewards_text'])) {
+            update_option('wolve_loyalty_no_available_rewards_text', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_no_available_rewards_text'])));
+            $updated = true;
+        }
+
+        // Save product points settings
+        // Enable/disable checkbox
+        $points_enabled = isset($_POST['wolve_loyalty_points_enabled']) ? 'yes' : 'no';
+        update_option('wolve_loyalty_points_enabled', $points_enabled);
+
+        // Points text
+        if (isset($_POST['wolve_loyalty_points_text'])) {
+            update_option('wolve_loyalty_points_text', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_points_text'])));
+            $updated = true;
+        }
+
+        // Display style
+        if (isset($_POST['wolve_loyalty_points_style'])) {
+            update_option('wolve_loyalty_points_style', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_points_style'])));
+            $updated = true;
+        }
+
+        // Colors
+        if (isset($_POST['wolve_loyalty_points_bg_color'])) {
+            update_option('wolve_loyalty_points_bg_color', sanitize_hex_color(wp_unslash($_POST['wolve_loyalty_points_bg_color'])));
+            $updated = true;
+        }
+
+        if (isset($_POST['wolve_loyalty_points_text_color'])) {
+            update_option('wolve_loyalty_points_text_color', sanitize_hex_color(wp_unslash($_POST['wolve_loyalty_points_text_color'])));
+            $updated = true;
+        }
+
+        if (isset($_POST['wolve_loyalty_points_border_color'])) {
+            update_option('wolve_loyalty_points_border_color', sanitize_hex_color(wp_unslash($_POST['wolve_loyalty_points_border_color'])));
+            $updated = true;
+        }
+
         if ($updated) {
-            add_settings_error('wolve_loyalty_benefits', 'settings_updated', 
+            add_settings_error('wolve_loyalty_benefits', 'settings_updated',
                 __('Benefits settings saved successfully.', 'wolve-loyalty'), 'updated');
         }
     }
@@ -457,9 +503,12 @@ function wolve_loyalty_settings_page()
     // Get current values
     $default_heading = __('Your benefits', 'wolve-loyalty');
     $benefits_heading = get_option('wolve_loyalty_benefits_heading', $default_heading);
-    
+
     $default_no_rewards = __('Do not use my rewards', 'wolve-loyalty');
     $no_rewards_text = get_option('wolve_loyalty_no_rewards_text', $default_no_rewards);
+
+    $default_no_available_rewards = __('No available rewards at this time.', 'wolve-loyalty');
+    $no_available_rewards_text = get_option('wolve_loyalty_no_available_rewards_text', $default_no_available_rewards);
     ?>
     
     <form method="post">
@@ -495,9 +544,9 @@ function wolve_loyalty_settings_page()
                             <label for="wolve_loyalty_no_rewards_text"><?php esc_html_e('No Rewards Text', 'wolve-loyalty'); ?></label>
                         </th>
                         <td>
-                            <input type="text" 
-                                   id="wolve_loyalty_no_rewards_text" 
-                                   name="wolve_loyalty_no_rewards_text" 
+                            <input type="text"
+                                   id="wolve_loyalty_no_rewards_text"
+                                   name="wolve_loyalty_no_rewards_text"
                                    value="<?php echo esc_attr($no_rewards_text); ?>"
                                    style="width: 100%; max-width: 400px;">
                             <p class="description">
@@ -505,10 +554,312 @@ function wolve_loyalty_settings_page()
                             </p>
                         </td>
                     </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_no_available_rewards_text"><?php esc_html_e('No Available Rewards Text', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text"
+                                   id="wolve_loyalty_no_available_rewards_text"
+                                   name="wolve_loyalty_no_available_rewards_text"
+                                   value="<?php echo esc_attr($no_available_rewards_text); ?>"
+                                   style="width: 100%; max-width: 400px;">
+                            <p class="description">
+                                <?php esc_html_e('Text shown when a user has no rewards available.', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
                 </tbody>
             </table>
+
+            <!-- Product Points Display Settings -->
+            <h3 style="margin-top: 30px;"><?php esc_html_e('Product Points Display', 'wolve-loyalty'); ?></h3>
+
+            <table class="form-table">
+                <tbody>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_points_enabled"><?php esc_html_e('Enable Points Display', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <label>
+                                <input type="checkbox"
+                                       id="wolve_loyalty_points_enabled"
+                                       name="wolve_loyalty_points_enabled"
+                                       value="yes"
+                                       <?php checked(get_option('wolve_loyalty_points_enabled', 'yes'), 'yes'); ?>>
+                                <?php esc_html_e('Automatically display points on product pages', 'wolve-loyalty'); ?>
+                            </label>
+                            <p class="description">
+                                <?php esc_html_e('When enabled, points will be shown automatically on all product pages.', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_points_text"><?php esc_html_e('Points Text', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text"
+                                   id="wolve_loyalty_points_text"
+                                   name="wolve_loyalty_points_text"
+                                   value="<?php echo esc_attr(get_option('wolve_loyalty_points_text', __('Earn {points} points with this purchase', 'wolve-loyalty'))); ?>"
+                                   style="width: 100%; max-width: 400px;">
+                            <p class="description">
+                                <?php esc_html_e('Use {points} as a placeholder for the number of points. Example: "Get {points} points!"', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <?php esc_html_e('Display Style', 'wolve-loyalty'); ?>
+                        </th>
+                        <td>
+                            <fieldset>
+                                <label style="margin-right: 15px;">
+                                    <input type="radio" name="wolve_loyalty_points_style" value="default"
+                                           <?php checked(get_option('wolve_loyalty_points_style', 'default'), 'default'); ?>>
+                                    <?php esc_html_e('Default', 'wolve-loyalty'); ?>
+                                </label>
+                                <label style="margin-right: 15px;">
+                                    <input type="radio" name="wolve_loyalty_points_style" value="minimal"
+                                           <?php checked(get_option('wolve_loyalty_points_style', 'default'), 'minimal'); ?>>
+                                    <?php esc_html_e('Minimal', 'wolve-loyalty'); ?>
+                                </label>
+                                <label>
+                                    <input type="radio" name="wolve_loyalty_points_style" value="accent"
+                                           <?php checked(get_option('wolve_loyalty_points_style', 'default'), 'accent'); ?>>
+                                    <?php esc_html_e('Accent', 'wolve-loyalty'); ?>
+                                </label>
+                            </fieldset>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <?php esc_html_e('Colors', 'wolve-loyalty'); ?>
+                        </th>
+                        <td>
+                            <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+                                <div>
+                                    <label for="wolve_loyalty_points_bg_color" style="display: block; margin-bottom: 5px;">
+                                        <?php esc_html_e('Background', 'wolve-loyalty'); ?>
+                                    </label>
+                                    <input type="color"
+                                           id="wolve_loyalty_points_bg_color"
+                                           name="wolve_loyalty_points_bg_color"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_points_bg_color', '#f5f5f5')); ?>">
+                                    <input type="text"
+                                           id="wolve_loyalty_points_bg_color_text"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_points_bg_color', '#f5f5f5')); ?>"
+                                           style="width: 80px; margin-left: 5px;">
+                                </div>
+                                <div>
+                                    <label for="wolve_loyalty_points_text_color" style="display: block; margin-bottom: 5px;">
+                                        <?php esc_html_e('Text', 'wolve-loyalty'); ?>
+                                    </label>
+                                    <input type="color"
+                                           id="wolve_loyalty_points_text_color"
+                                           name="wolve_loyalty_points_text_color"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_points_text_color', '#2c3e50')); ?>">
+                                    <input type="text"
+                                           id="wolve_loyalty_points_text_color_text"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_points_text_color', '#2c3e50')); ?>"
+                                           style="width: 80px; margin-left: 5px;">
+                                </div>
+                                <div>
+                                    <label for="wolve_loyalty_points_border_color" style="display: block; margin-bottom: 5px;">
+                                        <?php esc_html_e('Border', 'wolve-loyalty'); ?>
+                                    </label>
+                                    <input type="color"
+                                           id="wolve_loyalty_points_border_color"
+                                           name="wolve_loyalty_points_border_color"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_points_border_color', '#e0e0e0')); ?>">
+                                    <input type="text"
+                                           id="wolve_loyalty_points_border_color_text"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_points_border_color', '#e0e0e0')); ?>"
+                                           style="width: 80px; margin-left: 5px;">
+                                </div>
+                            </div>
+                            <p class="description" style="margin-top: 10px;">
+                                <?php esc_html_e('Customize the colors of the points display component.', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <?php esc_html_e('Preview', 'wolve-loyalty'); ?>
+                        </th>
+                        <td>
+                            <div id="wolve-points-preview" style="max-width: 400px;">
+                                <div class="wolve-loyalty-product-points-preview" style="display: inline-block; padding: 12px 15px; border-radius: 8px; font-size: 14px;">
+                                    <span class="preview-text"><?php esc_html_e('Earn 50 points with this purchase', 'wolve-loyalty'); ?></span>
+                                </div>
+                            </div>
+                            <p class="description" style="margin-top: 10px;">
+                                <?php esc_html_e('This is how the points display will look on product pages.', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- Product Points Shortcode Documentation -->
+            <div style="margin-top: 40px; padding: 20px; background: #f9f9f9; border: 1px solid #ddd; border-radius: 4px;">
+                <h2><?php esc_html_e('How to Use Product Points Display', 'wolve-loyalty'); ?></h2>
+
+                <h3><?php esc_html_e('Automatic Display', 'wolve-loyalty'); ?></h3>
+                <p><?php esc_html_e('When enabled above, points automatically appear on all product pages after the price.', 'wolve-loyalty'); ?></p>
+
+                <h3><?php esc_html_e('Manual Shortcode Usage', 'wolve-loyalty'); ?></h3>
+                <p><?php esc_html_e('Add this shortcode to any page, post, or product description:', 'wolve-loyalty'); ?></p>
+                <code style="display: block; padding: 10px; background: #fff; margin: 10px 0;">[wolve_loyalty_product_points]</code>
+
+                <h3><?php esc_html_e('Shortcode Examples', 'wolve-loyalty'); ?></h3>
+
+                <div style="margin: 15px 0;">
+                    <strong><?php esc_html_e('Auto-detect current product:', 'wolve-loyalty'); ?></strong>
+                    <code style="display: block; padding: 10px; background: #fff; margin: 5px 0;">[wolve_loyalty_product_points]</code>
+                </div>
+
+                <div style="margin: 15px 0;">
+                    <strong><?php esc_html_e('Specific product by ID:', 'wolve-loyalty'); ?></strong>
+                    <code style="display: block; padding: 10px; background: #fff; margin: 5px 0;">[wolve_loyalty_product_points product_id="123"]</code>
+                </div>
+
+                <div style="margin: 15px 0;">
+                    <strong><?php esc_html_e('Show even when no points available:', 'wolve-loyalty'); ?></strong>
+                    <code style="display: block; padding: 10px; background: #fff; margin: 5px 0;">[wolve_loyalty_product_points show_if_zero="yes"]</code>
+                </div>
+
+                <h3><?php esc_html_e('Available Attributes', 'wolve-loyalty'); ?></h3>
+                <table class="wp-list-table widefat fixed striped">
+                    <thead>
+                        <tr>
+                            <th><?php esc_html_e('Attribute', 'wolve-loyalty'); ?></th>
+                            <th><?php esc_html_e('Description', 'wolve-loyalty'); ?></th>
+                            <th><?php esc_html_e('Default', 'wolve-loyalty'); ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>product_id</code></td>
+                            <td><?php esc_html_e('Specific product ID to show points for', 'wolve-loyalty'); ?></td>
+                            <td><?php esc_html_e('Current product', 'wolve-loyalty'); ?></td>
+                        </tr>
+                        <tr>
+                            <td><code>show_if_zero</code></td>
+                            <td><?php esc_html_e('Display message even when no points available', 'wolve-loyalty'); ?></td>
+                            <td><code>"no"</code></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3><?php esc_html_e('Notes', 'wolve-loyalty'); ?></h3>
+                <ul style="list-style-type: disc; margin-left: 20px;">
+                    <li><?php esc_html_e('The shortcode uses the text and colors configured above', 'wolve-loyalty'); ?></li>
+                    <li><?php esc_html_e('Points are calculated based on the active loyalty program cashback percentage', 'wolve-loyalty'); ?></li>
+                    <li><?php esc_html_e('For variable products, the lowest price variation is used', 'wolve-loyalty'); ?></li>
+                </ul>
+            </div>
         </div>
     </form>
+
+    <script>
+    // Live preview for product points settings
+    jQuery(document).ready(function($) {
+        function updatePointsPreview() {
+            var bgColor = $('#wolve_loyalty_points_bg_color').val();
+            var textColor = $('#wolve_loyalty_points_text_color').val();
+            var borderColor = $('#wolve_loyalty_points_border_color').val();
+            var pointsText = $('#wolve_loyalty_points_text').val() || 'Earn {points} points with this purchase';
+            var style = $('input[name="wolve_loyalty_points_style"]:checked').val();
+
+            // Update preview text
+            var previewText = pointsText.replace('{points}', '50');
+            $('.wolve-loyalty-product-points-preview .preview-text').text(previewText);
+
+            // Update preview styles
+            var $preview = $('.wolve-loyalty-product-points-preview');
+
+            // Base styles
+            $preview.css({
+                'background': bgColor,
+                'color': textColor,
+                'border': '1px solid ' + borderColor,
+                'padding': '12px 15px',
+                'border-radius': '8px',
+                'display': 'inline-block'
+            });
+
+            // Style variations
+            if (style === 'minimal') {
+                $preview.css({
+                    'background': 'transparent',
+                    'border': 'none',
+                    'border-bottom': '2px solid ' + borderColor,
+                    'border-radius': '0',
+                    'padding': '8px 0'
+                });
+            } else if (style === 'accent') {
+                $preview.css({
+                    'background': 'linear-gradient(135deg, ' + bgColor + ' 0%, ' + adjustBrightness(bgColor, 20) + ' 100%)',
+                    'box-shadow': '0 2px 5px rgba(0,0,0,0.1)'
+                });
+            }
+        }
+
+        // Helper function to adjust brightness
+        function adjustBrightness(color, percent) {
+            var num = parseInt(color.replace("#",""), 16),
+                amt = Math.round(2.55 * percent),
+                R = (num >> 16) + amt,
+                G = (num >> 8 & 0x00FF) + amt,
+                B = (num & 0x0000FF) + amt;
+            return "#" + (0x1000000 + (R < 255 ? R < 1 ? 0 : R : 255) * 0x10000 +
+                (G < 255 ? G < 1 ? 0 : G : 255) * 0x100 +
+                (B < 255 ? B < 1 ? 0 : B : 255)).toString(16).slice(1);
+        }
+
+        // Update preview on input change
+        $('#wolve_loyalty_points_bg_color, #wolve_loyalty_points_text_color, #wolve_loyalty_points_border_color, #wolve_loyalty_points_text').on('input change', updatePointsPreview);
+        $('input[name="wolve_loyalty_points_style"]').on('change', updatePointsPreview);
+
+        // Two-way sync between color pickers and text inputs
+
+        // Background color
+        $('#wolve_loyalty_points_bg_color').on('input change', function() {
+            $('#wolve_loyalty_points_bg_color_text').val($(this).val());
+            updatePointsPreview();
+        });
+        $('#wolve_loyalty_points_bg_color_text').on('input', function() {
+            $('#wolve_loyalty_points_bg_color').val($(this).val());
+            updatePointsPreview();
+        });
+
+        // Text color
+        $('#wolve_loyalty_points_text_color').on('input change', function() {
+            $('#wolve_loyalty_points_text_color_text').val($(this).val());
+            updatePointsPreview();
+        });
+        $('#wolve_loyalty_points_text_color_text').on('input', function() {
+            $('#wolve_loyalty_points_text_color').val($(this).val());
+            updatePointsPreview();
+        });
+
+        // Border color
+        $('#wolve_loyalty_points_border_color').on('input change', function() {
+            $('#wolve_loyalty_points_border_color_text').val($(this).val());
+            updatePointsPreview();
+        });
+        $('#wolve_loyalty_points_border_color_text').on('input', function() {
+            $('#wolve_loyalty_points_border_color').val($(this).val());
+            updatePointsPreview();
+        });
+
+        // Initial preview update
+        updatePointsPreview();
+    });
+    </script>
 
     <?php
         } elseif ($tab === 'vipps') {
@@ -576,6 +927,87 @@ function wolve_loyalty_settings_page()
                 <li><code>/login</code> - <?php esc_html_e('Custom login page', 'wolve-loyalty'); ?></li>
                 <li><code>https://example.com/member-login</code> - <?php esc_html_e('Full URL to any page', 'wolve-loyalty'); ?></li>
             </ul>
+
+            <!-- Vipps Signup Shortcode Documentation -->
+            <div style="margin-top: 40px; padding: 20px; background: #f9f9f9; border: 1px solid #ddd; border-radius: 4px;">
+                <h2><?php esc_html_e('How to Use Vipps Signup Form', 'wolve-loyalty'); ?></h2>
+
+                <h3><?php esc_html_e('Basic Usage', 'wolve-loyalty'); ?></h3>
+                <p><?php esc_html_e('Add this shortcode to any page or post to display the Vipps signup form:', 'wolve-loyalty'); ?></p>
+                <code style="display: block; padding: 10px; background: #fff; margin: 10px 0;">[wolve_vipps_signup]</code>
+
+                <h3><?php esc_html_e('Shortcode Examples', 'wolve-loyalty'); ?></h3>
+
+                <div style="margin: 15px 0;">
+                    <strong><?php esc_html_e('Default Vipps signup form:', 'wolve-loyalty'); ?></strong>
+                    <code style="display: block; padding: 10px; background: #fff; margin: 5px 0;">[wolve_vipps_signup]</code>
+                </div>
+
+                <div style="margin: 15px 0;">
+                    <strong><?php esc_html_e('With custom button text:', 'wolve-loyalty'); ?></strong>
+                    <code style="display: block; padding: 10px; background: #fff; margin: 5px 0;">[wolve_vipps_signup button_text="Bli medlem med Vipps"]</code>
+                </div>
+
+                <div style="margin: 15px 0;">
+                    <strong><?php esc_html_e('With custom success message:', 'wolve-loyalty'); ?></strong>
+                    <code style="display: block; padding: 10px; background: #fff; margin: 5px 0;">[wolve_vipps_signup success_message="Velkommen! Du er nå registrert."]</code>
+                </div>
+
+                <div style="margin: 15px 0;">
+                    <strong><?php esc_html_e('Full customization example:', 'wolve-loyalty'); ?></strong>
+                    <code style="display: block; padding: 10px; background: #fff; margin: 5px 0;">[wolve_vipps_signup button_text="Registrer deg med Vipps" success_message="Takk for registreringen!" form_title="Bli medlem i vårt lojalitetsprogram"]</code>
+                </div>
+
+                <h3><?php esc_html_e('Available Attributes', 'wolve-loyalty'); ?></h3>
+                <table class="wp-list-table widefat fixed striped">
+                    <thead>
+                        <tr>
+                            <th><?php esc_html_e('Attribute', 'wolve-loyalty'); ?></th>
+                            <th><?php esc_html_e('Description', 'wolve-loyalty'); ?></th>
+                            <th><?php esc_html_e('Default', 'wolve-loyalty'); ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>form_title</code></td>
+                            <td><?php esc_html_e('Title displayed above the form', 'wolve-loyalty'); ?></td>
+                            <td><?php esc_html_e('"Bli medlem med Vipps"', 'wolve-loyalty'); ?></td>
+                        </tr>
+                        <tr>
+                            <td><code>button_text</code></td>
+                            <td><?php esc_html_e('Text displayed on the Vipps signup button', 'wolve-loyalty'); ?></td>
+                            <td><?php esc_html_e('"Registrer med Vipps"', 'wolve-loyalty'); ?></td>
+                        </tr>
+                        <tr>
+                            <td><code>success_message</code></td>
+                            <td><?php esc_html_e('Message shown after successful signup', 'wolve-loyalty'); ?></td>
+                            <td><?php esc_html_e('"Registrering fullført! Velkommen til vårt lojalitetsprogram."', 'wolve-loyalty'); ?></td>
+                        </tr>
+                        <tr>
+                            <td><code>error_message</code></td>
+                            <td><?php esc_html_e('Message shown if signup fails', 'wolve-loyalty'); ?></td>
+                            <td><?php esc_html_e('"Noe gikk galt. Vennligst prøv igjen."', 'wolve-loyalty'); ?></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3><?php esc_html_e('How It Works', 'wolve-loyalty'); ?></h3>
+                <ol style="list-style-type: decimal; margin-left: 20px;">
+                    <li><?php esc_html_e('User enters their Norwegian phone number', 'wolve-loyalty'); ?></li>
+                    <li><?php esc_html_e('Opens Vipps app for secure authentication', 'wolve-loyalty'); ?></li>
+                    <li><?php esc_html_e('User approves sharing their information', 'wolve-loyalty'); ?></li>
+                    <li><?php esc_html_e('Member account is automatically created', 'wolve-loyalty'); ?></li>
+                    <li><?php esc_html_e('Existing members see the login link configured above', 'wolve-loyalty'); ?></li>
+                </ol>
+
+                <h3><?php esc_html_e('Important Notes', 'wolve-loyalty'); ?></h3>
+                <ul style="list-style-type: disc; margin-left: 20px;">
+                    <li><?php esc_html_e('Vipps signup only works with Norwegian phone numbers', 'wolve-loyalty'); ?></li>
+                    <li><?php esc_html_e('Users must have the Vipps app installed on their phone', 'wolve-loyalty'); ?></li>
+                    <li><?php esc_html_e('The form includes automatic phone number validation', 'wolve-loyalty'); ?></li>
+                    <li><?php esc_html_e('Existing members cannot sign up again and will see the login link', 'wolve-loyalty'); ?></li>
+                </ul>
+            </div>
         </div>
     </form>
 
@@ -657,34 +1089,64 @@ function wolve_loyalty_require_phone_field_callback()
 function wolve_loyalty_sanitize_signup_defaults($input)
 {
     $sanitized = [];
-    
+
+    // Check if form was actually submitted using the placeholder field
+    $form_submitted = isset($input['_placeholder']);
+
     // Process show_fields array
-    if (isset($input['show_fields']) && is_array($input['show_fields'])) {
-        // Always include phone_number
-        $show_fields = array_unique(array_merge(['phone_number'], $input['show_fields']));
+    if ($form_submitted && isset($input['show_fields']) && is_array($input['show_fields'])) {
+        // Form was submitted with fields selected
+        // Remove duplicates and ensure clean data
+        $show_fields = array_unique($input['show_fields']);
         $sanitized['show_fields'] = implode(',', array_map('sanitize_text_field', $show_fields));
+    } else if ($form_submitted) {
+        // Form was submitted but no additional fields selected (only hidden phone_number)
+        $sanitized['show_fields'] = 'phone_number';
     } else {
-        // Only default to phone_number if no fields are selected
+        // Fallback - shouldn't happen in normal flow
         $sanitized['show_fields'] = 'phone_number';
     }
-    
+
     // Process required_fields array
-    if (isset($input['required_fields']) && is_array($input['required_fields'])) {
-        // Always include phone_number as required
-        $required_fields = array_unique(array_merge(['phone_number'], $input['required_fields']));
+    if ($form_submitted && isset($input['required_fields']) && is_array($input['required_fields'])) {
+        // Form was submitted with required fields selected
+        $required_fields = array_unique($input['required_fields']);
         $sanitized['required_fields'] = implode(',', array_map('sanitize_text_field', $required_fields));
+    } else if ($form_submitted) {
+        // Form was submitted but no additional required fields (only hidden phone_number)
+        $sanitized['required_fields'] = 'phone_number';
     } else {
-        // Only phone_number is required by default
+        // Fallback
         $sanitized['required_fields'] = 'phone_number';
     }
-    
-    // Sanitize text fields
-    $sanitized['form_title'] = isset($input['form_title']) ? sanitize_text_field($input['form_title']) : 'Join Our Loyalty Program';
-    $sanitized['form_description'] = isset($input['form_description']) ? sanitize_textarea_field($input['form_description']) : '';
-    $sanitized['button_text'] = isset($input['button_text']) ? sanitize_text_field($input['button_text']) : 'Join Loyalty Program';
-    $sanitized['success_message'] = isset($input['success_message']) ? sanitize_text_field($input['success_message']) : 'Thank you for joining our loyalty program!';
-    $sanitized['marketing_consent_notice'] = isset($input['marketing_consent_notice']) ? sanitize_textarea_field($input['marketing_consent_notice']) : 'By joining this program you accept our marketing conditions, and will receive offers on email and SMS';
-    
+
+    // Sanitize text fields - use existing values as fallback if not provided
+    $existing = get_option('wolve_loyalty_signup_defaults', []);
+
+    $sanitized['form_title'] = isset($input['form_title'])
+        ? sanitize_text_field($input['form_title'])
+        : (isset($existing['form_title']) ? $existing['form_title'] : 'Join Our Loyalty Program');
+
+    $sanitized['form_description'] = isset($input['form_description'])
+        ? sanitize_textarea_field($input['form_description'])
+        : (isset($existing['form_description']) ? $existing['form_description'] : '');
+
+    $sanitized['button_text'] = isset($input['button_text'])
+        ? sanitize_text_field($input['button_text'])
+        : (isset($existing['button_text']) ? $existing['button_text'] : 'Join Loyalty Program');
+
+    $sanitized['success_message'] = isset($input['success_message'])
+        ? sanitize_text_field($input['success_message'])
+        : (isset($existing['success_message']) ? $existing['success_message'] : 'Thank you for joining our loyalty program!');
+
+    $sanitized['already_member_message'] = isset($input['already_member_message'])
+        ? sanitize_text_field($input['already_member_message'])
+        : (isset($existing['already_member_message']) ? $existing['already_member_message'] : 'You are already a member of our loyalty program!');
+
+    $sanitized['marketing_consent_notice'] = isset($input['marketing_consent_notice'])
+        ? sanitize_textarea_field($input['marketing_consent_notice'])
+        : (isset($existing['marketing_consent_notice']) ? $existing['marketing_consent_notice'] : 'By joining this program you accept our marketing conditions, and will receive offers on email and SMS');
+
     return $sanitized;
 }
 
@@ -695,6 +1157,7 @@ function wolve_loyalty_signup_defaults_callback()
         'required_fields' => 'phone_number',
         'button_text' => 'Bli medlem',
         'success_message' => 'Takk for at du ble medlem i vår kundeklubb!',
+        'already_member_message' => 'Du er allerede medlem av vår kundeklubb!',
         'form_title' => 'Bli med i vår kundeklubb',
         'form_description' => '',
         'marketing_consent_notice' => 'Ved å bli medlem aksepterer du våre markedsføringsbetingelser, og vil motta tilbud på e-post og SMS'
@@ -790,8 +1253,15 @@ function wolve_loyalty_signup_defaults_callback()
                 </div>
                 <div style="margin-bottom: 15px;">
                     <label for="success_message" style="display: block; margin-bottom: 5px; font-weight: 600;"><?php esc_html_e('Success Message', 'wolve-loyalty'); ?></label>
-                    <input type="text" id="success_message" name="wolve_loyalty_signup_defaults[success_message]" 
+                    <input type="text" id="success_message" name="wolve_loyalty_signup_defaults[success_message]"
                            value="<?php echo esc_attr($defaults['success_message']); ?>" style="width: 100%; padding: 5px;">
+                    <small style="color: #666;"><?php esc_html_e('Message shown after successful signup', 'wolve-loyalty'); ?></small>
+                </div>
+                <div style="margin-bottom: 15px;">
+                    <label for="already_member_message" style="display: block; margin-bottom: 5px; font-weight: 600;"><?php esc_html_e('Already Member Message', 'wolve-loyalty'); ?></label>
+                    <input type="text" id="already_member_message" name="wolve_loyalty_signup_defaults[already_member_message]"
+                           value="<?php echo esc_attr(isset($defaults['already_member_message']) ? $defaults['already_member_message'] : 'Du er allerede medlem av vår kundeklubb!'); ?>" style="width: 100%; padding: 5px;">
+                    <small style="color: #666;"><?php esc_html_e('Message shown when someone tries to sign up but is already a member', 'wolve-loyalty'); ?></small>
                 </div>
                 <div style="margin-bottom: 15px;">
                     <label for="marketing_consent_notice" style="display: block; margin-bottom: 5px; font-weight: 600;"><?php esc_html_e('Marketing Consent Notice', 'wolve-loyalty'); ?></label>
@@ -947,7 +1417,13 @@ function wolve_loyalty_signup_defaults_callback()
                 shortcode += ' success_message="' + successMessage.replace(/"/g, '&quot;') + '"';
                 hasParams = true;
             }
-            
+
+            var alreadyMemberMessage = $('#already_member_message').val();
+            if (alreadyMemberMessage && alreadyMemberMessage !== 'You are already a member of our loyalty program!') {
+                shortcode += ' already_member_message="' + alreadyMemberMessage.replace(/"/g, '&quot;') + '"';
+                hasParams = true;
+            }
+
             shortcode += ']';
             
             $('#shortcode-preview').text(shortcode);
@@ -955,7 +1431,7 @@ function wolve_loyalty_signup_defaults_callback()
         
         // Update on any change
         $('input[name="wolve_loyalty_signup_defaults[show_fields][]"], input[name="wolve_loyalty_signup_defaults[required_fields][]"]').on('change', updateShortcodePreview);
-        $('#form_title, #form_description, #button_text, #success_message').on('input', updateShortcodePreview);
+        $('#form_title, #form_description, #button_text, #success_message, #already_member_message').on('input', updateShortcodePreview);
         
         // Copy to clipboard functionality
         $('#copy-shortcode').on('click', function() {

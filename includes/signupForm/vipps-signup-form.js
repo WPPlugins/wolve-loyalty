@@ -246,17 +246,25 @@ jQuery(document).ready(function($) {
                 if (response.success) {
                     // Show success message
                     $messages.addClass('success').text(response.data.message).show();
-                    
+
                     // Clear form
                     $form[0].reset();
-                    
-                    // Handle redirect if specified
-                    if (response.data.redirect_url) {
+
+                    // Check if we have a login token for auto-login
+                    if (response.data.login_token) {
+                        // Auto-login by reloading page with token
+                        setTimeout(function() {
+                            console.log('Reloading page with login token...');
+                            const separator = window.location.href.includes('?') ? '&' : '?';
+                            window.location.href = window.location.href + separator + 'vipps_login=' + response.data.login_token;
+                        }, 1500);
+                    } else if (response.data.redirect_url) {
+                        // Handle regular redirect if specified
                         setTimeout(function() {
                             window.location.href = response.data.redirect_url;
                         }, 1500);
                     }
-                    
+
                     // Scroll to message
                     $('html, body').animate({
                         scrollTop: $messages.offset().top - 100

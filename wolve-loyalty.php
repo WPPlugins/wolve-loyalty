@@ -5,7 +5,7 @@
  * Author:            josephnimoson
  * Author URI:        https://wolve.ai
  * Tested up to:      6.8.2
- * Version:           1.3.2
+ * Version:           1.3.3
  * Text Domain:       wolve-loyalty
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -25,6 +25,7 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/my-account/my-account.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/currency/currency-map.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/signupForm/signup-form.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/signupForm/vipps-signup-form.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/product-points/product-points-display.php';
 
 // -----------------------------------------------------------------------------
 // Debug helper: Log cart fees as soon as the WooCommerce order object is created
