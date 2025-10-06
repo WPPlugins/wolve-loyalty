@@ -260,19 +260,50 @@ class Wolve_Vipps_Signup_Form {
         <form class="wolve-signup-form wolve-full-form">
             <?php wp_nonce_field('wolve_signup_nonce', 'wolve_full_nonce_field'); ?>
 
+            <input type="hidden" name="form_source" value="vipps_manual">
             <input type="hidden" name="visible_fields" value="<?php echo esc_attr(implode(',', $visible_fields)); ?>">
             <input type="hidden" name="redirect_url" value="<?php echo esc_attr($atts['redirect_url']); ?>">
             <input type="hidden" name="success_message" value="<?php echo esc_attr($atts['success_message']); ?>">
             <input type="hidden" name="already_member_message" value="<?php echo esc_attr($atts['already_member_message']); ?>">
 
             <?php foreach ($visible_fields as $field_name): ?>
-            <?php 
+            <?php
                         $field_config = $this->get_field_config($field_name, $visible_fields, $required_fields);
                         if (!$field_config) continue;
-                        
+
                         $field_value = isset($prefill_data[$field_name]) ? $prefill_data[$field_name] : '';
                         $is_required = in_array($field_name, $required_fields) || $field_config['required'];
+
+                        // Special handling for phone_number field - create two separate fields
+                        if ($field_name === 'phone_number'):
                         ?>
+            <!-- Country Code Field -->
+            <div class="wolve-form-field wolve-field-country_code">
+                <label for="full_phone_country_code">
+                    <?php _e('Landkode', 'wolve-loyalty'); ?>
+                    <?php if ($is_required): ?><span class="required">*</span><?php endif; ?>
+                </label>
+                <input type="tel" name="full_phone_country_code" id="full_phone_country_code"
+                    placeholder="47" value="47" maxlength="4" pattern="[0-9]{1,4}"
+                    title="Enter country code (e.g., 47 for Norway)"
+                    <?php if ($is_required): ?>required<?php endif; ?>>
+                <span class="wolve-field-error" id="error-full_phone_country_code"></span>
+            </div>
+
+            <!-- Phone Number Field -->
+            <div class="wolve-form-field wolve-field-phone_number">
+                <label for="full_phone_number_display">
+                    <?php echo esc_html($field_config['label']); ?>
+                    <?php if ($is_required): ?><span class="required">*</span><?php endif; ?>
+                </label>
+                <input type="tel" name="phone_number_display" id="full_phone_number_display"
+                    placeholder="123 45 678" <?php if ($is_required): ?>required<?php endif; ?>>
+                <!-- Hidden field with full phone number -->
+                <input type="hidden" name="phone_number" id="full_phone_number" value="<?php echo esc_attr($field_value); ?>">
+                <span class="wolve-field-error" id="error-full_phone_number"></span>
+            </div>
+            <?php continue; // Skip the regular field rendering ?>
+            <?php endif; ?>
 
             <div class="wolve-form-field wolve-field-<?php echo esc_attr($field_name); ?>">
                 <?php if ($field_config['type'] === 'checkbox'): ?>
@@ -408,6 +439,10 @@ class Wolve_Vipps_Signup_Form {
         } else {
             // Create new WordPress user
             $random_password = wp_generate_password(12, false);
+
+            // Set flag to prevent automatic member creation via hooks
+            add_filter('wolve_skip_auto_member_creation', '__return_true');
+
             $user_id = wp_create_user($username, $random_password, $temp_email);
             
             if (!is_wp_error($user_id)) {

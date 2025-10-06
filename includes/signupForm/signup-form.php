@@ -78,7 +78,8 @@ class Wolve_Loyalty_Signup_Form {
 
             <form id="wolve-loyalty-signup-form" class="wolve-signup-form">
                 <?php wp_nonce_field('wolve_signup_nonce', 'wolve_signup_nonce_field'); ?>
-                
+
+                <input type="hidden" name="form_source" value="standard_form">
                 <input type="hidden" name="visible_fields" value="<?php echo esc_attr(implode(',', $visible_fields)); ?>">
                 <input type="hidden" name="redirect_url" value="<?php echo esc_attr($atts['redirect_url']); ?>">
                 <input type="hidden" name="success_message" value="<?php echo esc_attr($atts['success_message']); ?>">
@@ -185,11 +186,19 @@ class Wolve_Loyalty_Signup_Form {
     }
 
     public function handle_ajax_signup() {
+        // Prevent duplicate processing - check if response already sent
+        if (defined('WOLVE_SIGNUP_PROCESSED')) {
+            return;
+        }
+
         // Verify nonce
         if (!isset($_POST['nonce']) || !wp_verify_nonce($_POST['nonce'], 'wolve_signup_nonce')) {
             wp_send_json_error(['message' => __('Security verification failed.', 'wolve-loyalty')]);
             return;
         }
+
+        // Mark as processed to prevent duplicate handlers
+        define('WOLVE_SIGNUP_PROCESSED', true);
 
         // Get visible fields from form submission
         $visible_fields = isset($_POST['visible_fields']) ? explode(',', sanitize_text_field($_POST['visible_fields'])) : [];
@@ -255,7 +264,7 @@ class Wolve_Loyalty_Signup_Form {
         if ($current_user_id) {
             // User is already logged in, just update their data
             $user_id = $current_user_id;
-            $member_data['external_id'] = 'wp_user_' . $user_id;
+            $member_data['external_id'] = strval($user_id); // Just the ID as string, no prefix
 
             // Update user meta with form data
             update_user_meta($user_id, 'billing_phone', $member_data['phone_number']);
@@ -317,6 +326,10 @@ class Wolve_Loyalty_Signup_Form {
 
                     // Create WordPress user
                     $random_password = wp_generate_password(12, false);
+
+                    // Set flag to prevent automatic member creation via hooks
+                    add_filter('wolve_skip_auto_member_creation', '__return_true');
+
                     $user_id = wp_create_user($username, $random_password, $user_email);
 
                     if (!is_wp_error($user_id)) {
@@ -370,7 +383,7 @@ class Wolve_Loyalty_Signup_Form {
             }
 
             // Set external_id for API
-            $member_data['external_id'] = 'wp_user_' . $user_id;
+            $member_data['external_id'] = strval($user_id); // Just the ID as string, no prefix
 
             // Generate login token for auto-login
             if ($user_id && !is_wp_error($user_id)) {
@@ -384,6 +397,9 @@ class Wolve_Loyalty_Signup_Form {
         // Call API to create member
         $api = new Wolve_Loyalty_PlatformAPI();
         $result = $api->create_member($member_data);
+
+        // Remove the flag after we're done
+        remove_filter('wolve_skip_auto_member_creation', '__return_true');
 
         if ($result !== false) {
             // Check if member already exists

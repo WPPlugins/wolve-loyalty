@@ -5,7 +5,7 @@
  * Author:            josephnimoson
  * Author URI:        https://wolve.ai
  * Tested up to:      6.8.2
- * Version:           1.3.3
+ * Version:           1.3.4
  * Text Domain:       wolve-loyalty
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -254,6 +254,12 @@ class Wolveloyalty
 
     public function handle_customer_created_event($customer_id)
     {
+        // Check if we should skip automatic member creation (e.g., from signup forms)
+        if (apply_filters('wolve_skip_auto_member_creation', false)) {
+            error_log('Skipping automatic member creation for user ID: ' . $customer_id . ' (handled by form)');
+            return;
+        }
+
         error_log('Customer created with ID: ' . $customer_id);
         add_action('profile_update', function ($user_id, $old_user_data) use ($customer_id) {
             if ($user_id == $customer_id) {

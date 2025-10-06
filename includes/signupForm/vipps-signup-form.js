@@ -109,12 +109,12 @@ jQuery(document).ready(function($) {
                         if (response.data.first_name) {
                             setTimeout(function() {
                                 $('.vipps-success-text').fadeOut(500, function() {
-                                    const hello = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.hello_greeting) 
-                                        ? wolve_vipps_translations.hello_greeting 
+                                    const hello = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.hello_greeting)
+                                        ? wolve_vipps_translations.hello_greeting
                                         : 'Hei';
                                     $('.vipps-greeting-text').text(hello + ' ' + response.data.first_name).fadeIn(500);
                                 });
-                            }, 3000);
+                            }, 1000);
                         }
                         
                     } else if (response.data.status === 'new_member') {
@@ -122,13 +122,13 @@ jQuery(document).ready(function($) {
                         setTimeout(function() {
                             const firstName = response.data.first_name || '';
                             console.log('First name from response:', firstName);
-                            
+
                             if (firstName) {
                                 // If we have a first name, fade out and show greeting
                                 $('.vipps-success-text').fadeOut(500, function() {
                                     const hello = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.hello_greeting) ? wolve_vipps_translations.hello_greeting : 'Hei';
                                     $('.vipps-greeting-text').text(hello + ' ' + firstName).fadeIn(500, function() {
-                                        // After greeting is shown, wait 3 seconds then show benefits text
+                                        // After greeting is shown, wait 1 second then show benefits text
                                         console.log('Greeting shown, scheduling benefits text...');
                                         setTimeout(function() {
                                             console.log('Showing benefits text...');
@@ -137,7 +137,7 @@ jQuery(document).ready(function($) {
                                             $('.vipps-benefits-text').css('display', '').hide().fadeIn(500, function() {
                                                 console.log('Benefits text fade complete');
                                             });
-                                        }, 3000);
+                                        }, 1000);
                                     });
                                 });
                             } else {
@@ -145,7 +145,7 @@ jQuery(document).ready(function($) {
                                 $('.vipps-success-text').fadeOut(500, function() {
                                     const welcome = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.welcome_greeting) ? wolve_vipps_translations.welcome_greeting : 'Velkommen!';
                                     $('.vipps-greeting-text').text(welcome).fadeIn(500, function() {
-                                        // After welcome is shown, wait 3 seconds then show benefits text
+                                        // After welcome is shown, wait 1 second then show benefits text
                                         console.log('Welcome shown, scheduling benefits text...');
                                         setTimeout(function() {
                                             console.log('Showing benefits text...');
@@ -154,11 +154,11 @@ jQuery(document).ready(function($) {
                                             $('.vipps-benefits-text').css('display', '').hide().fadeIn(500, function() {
                                                 console.log('Benefits text fade complete');
                                             });
-                                        }, 3000);
+                                        }, 1000);
                                     });
                                 });
                             }
-                        }, 5000);
+                        }, 1000);
                     }
                     
                     // If we have a login token, reload page with token to trigger login
@@ -168,7 +168,7 @@ jQuery(document).ready(function($) {
                             // Add login token to URL for auto-login after reload
                             const separator = window.location.href.includes('?') ? '&' : '?';
                             window.location.href = window.location.href + separator + 'vipps_login=' + response.data.login_token;
-                        }, 12000); // Wait for greeting (5s) + benefits text (3s) + reading time (4s) = 12s total
+                        }, 3000); // Wait for greeting (1s) + benefits text (1s) + reading time (1s) = 3s total
                     }
                 } else {
                     // Show error with message
@@ -202,14 +202,37 @@ jQuery(document).ready(function($) {
         const $buttonText = $button.find('.button-text');
         const $buttonLoader = $button.find('.button-loader');
         const $messages = $('#wolve-signup-messages');
-        
+
         // Clear previous messages
         $messages.removeClass('success error').hide().text('');
-        
+
         // Clear field errors
         $('.wolve-field-error').removeClass('show').text('');
         $form.find('input, select').removeClass('error');
-        
+
+        // For full form, combine phone fields before validation
+        if (formType === 'full') {
+            const $countryCode = $form.find('#full_phone_country_code');
+            const $phoneDisplay = $form.find('#full_phone_number_display');
+            const $phoneHidden = $form.find('#full_phone_number');
+
+            if ($countryCode.length && $phoneDisplay.length && $phoneDisplay.val()) {
+                // Smart handling: remove non-digits and add + sign if not present
+                let countryCodeVal = $countryCode.val().replace(/\D/g, ''); // Remove all non-digits
+
+                // Add + sign if we have a country code
+                if (countryCodeVal) {
+                    countryCodeVal = '+' + countryCodeVal;
+                }
+
+                const phoneNumberVal = $phoneDisplay.val().replace(/\s+/g, '');
+                const fullPhone = countryCodeVal + phoneNumberVal;
+                $phoneHidden.val(fullPhone);
+                // Also update the display field's name for proper form submission
+                $phoneDisplay.attr('name', 'phone_number_display_only');
+            }
+        }
+
         // Validate form
         if (!validateForm($form, formType)) {
             return false;
@@ -318,24 +341,73 @@ jQuery(document).ready(function($) {
             }
         });
         
-        // Validate phone number
-        const $phone = $form.find('[name="phone_number"]');
-        if ($phone.length && $phone.val()) {
-            const phoneValue = $phone.val().trim();
-            const phoneRegex = /^[\+]?[0-9\s\-\(\)]+$/;
-            
-            if (!phoneRegex.test(phoneValue)) {
-                $phone.addClass('error');
-                const prefix = formType === 'vipps' ? 'vipps-' : 'full_';
-                const msg = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.phone_invalid) ? wolve_vipps_translations.phone_invalid : 'Vennligst oppgi et gyldig telefonnummer';
-                $('#error-' + prefix + 'phone_number').text(msg).addClass('show');
-                isValid = false;
-            } else if (phoneValue.replace(/\D/g, '').length < 8) {
-                $phone.addClass('error');
-                const prefix = formType === 'vipps' ? 'vipps-' : 'full_';
-                const msg = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.phone_too_short) ? wolve_vipps_translations.phone_too_short : 'Telefonnummeret er for kort';
-                $('#error-' + prefix + 'phone_number').text(msg).addClass('show');
-                isValid = false;
+        // Validate phone number and country code
+        if (formType === 'full') {
+            // Validate country code
+            const $countryCode = $form.find('#full_phone_country_code');
+            if ($countryCode.length) {
+                const countryCodeValue = $countryCode.val().trim();
+                if (!countryCodeValue && $countryCode.prop('required')) {
+                    $countryCode.addClass('error');
+                    const msg = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.field_required) ? wolve_vipps_translations.field_required : 'Dette feltet er påkrevd';
+                    $('#error-full_phone_country_code').text(msg).addClass('show');
+                    isValid = false;
+                } else if (countryCodeValue) {
+                    // Country code should be 1-4 digits only
+                    const countryCodeRegex = /^[0-9]{1,4}$/;
+                    if (!countryCodeRegex.test(countryCodeValue)) {
+                        $countryCode.addClass('error');
+                        const msg = 'Please enter a valid country code (1-4 digits)';
+                        $('#error-full_phone_country_code').text(msg).addClass('show');
+                        isValid = false;
+                    }
+                }
+            }
+
+            // For full form, validate the display field
+            const $phoneDisplay = $form.find('#full_phone_number_display');
+            if ($phoneDisplay.length) {
+                const phoneValue = $phoneDisplay.val().trim();
+                if (!phoneValue && $phoneDisplay.prop('required')) {
+                    $phoneDisplay.addClass('error');
+                    const msg = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.field_required) ? wolve_vipps_translations.field_required : 'Dette feltet er påkrevd';
+                    $('#error-full_phone_number').text(msg).addClass('show');
+                    isValid = false;
+                } else if (phoneValue) {
+                    const phoneRegex = /^[0-9\s\-\(\)]+$/;  // No + needed since country code is separate
+                    if (!phoneRegex.test(phoneValue)) {
+                        $phoneDisplay.addClass('error');
+                        const msg = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.phone_invalid) ? wolve_vipps_translations.phone_invalid : 'Vennligst oppgi et gyldig telefonnummer';
+                        $('#error-full_phone_number').text(msg).addClass('show');
+                        isValid = false;
+                    } else if (phoneValue.replace(/\D/g, '').length < 6) {
+                        $phoneDisplay.addClass('error');
+                        const msg = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.phone_too_short) ? wolve_vipps_translations.phone_too_short : 'Telefonnummeret er for kort';
+                        $('#error-full_phone_number').text(msg).addClass('show');
+                        isValid = false;
+                    }
+                }
+            }
+        } else {
+            // For other forms, use original validation
+            const $phone = $form.find('[name="phone_number"]');
+            if ($phone.length && $phone.val()) {
+                const phoneValue = $phone.val().trim();
+                const phoneRegex = /^[\+]?[0-9\s\-\(\)]+$/;
+
+                if (!phoneRegex.test(phoneValue)) {
+                    $phone.addClass('error');
+                    const prefix = formType === 'vipps' ? 'vipps-' : 'full_';
+                    const msg = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.phone_invalid) ? wolve_vipps_translations.phone_invalid : 'Vennligst oppgi et gyldig telefonnummer';
+                    $('#error-' + prefix + 'phone_number').text(msg).addClass('show');
+                    isValid = false;
+                } else if (phoneValue.replace(/\D/g, '').length < 8) {
+                    $phone.addClass('error');
+                    const prefix = formType === 'vipps' ? 'vipps-' : 'full_';
+                    const msg = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.phone_too_short) ? wolve_vipps_translations.phone_too_short : 'Telefonnummeret er for kort';
+                    $('#error-' + prefix + 'phone_number').text(msg).addClass('show');
+                    isValid = false;
+                }
             }
         }
         
@@ -395,8 +467,18 @@ jQuery(document).ready(function($) {
                 $('#' + errorId).text(msg).addClass('show');
             }
         }
-        
-        if (fieldName === 'phone_number' && fieldValue) {
+
+        if (fieldName === 'full_phone_country_code' && fieldValue) {
+            // Country code should be 1-4 digits only
+            const countryCodeRegex = /^[0-9]{1,4}$/;
+            if (!countryCodeRegex.test(fieldValue)) {
+                $field.addClass('error');
+                const msg = 'Please enter a valid country code (1-4 digits)';
+                $('#' + errorId).text(msg).addClass('show');
+            }
+        }
+
+        if ((fieldName === 'phone_number' || fieldName === 'phone_number_display') && fieldValue) {
             const phoneRegex = /^[\+]?[0-9\s\-\(\)]+$/;
             if (!phoneRegex.test(fieldValue)) {
                 $field.addClass('error');
@@ -407,14 +489,16 @@ jQuery(document).ready(function($) {
     });
     
     // Format phone number as user types
-    $('.wolve-vipps-signup-container').on('input', '[name="phone_number"]', function() {
+    $('.wolve-vipps-signup-container').on('input', '[name="phone_number"], #full_phone_number_display', function() {
         const $field = $(this);
-        
+
         // Remove any error state while typing
         $field.removeClass('error');
         const fieldId = $field.attr('id');
         let errorId = 'error-';
-        if (fieldId.includes('vipps')) {
+        if (fieldId === 'full_phone_number_display') {
+            errorId = 'error-full_phone_number';
+        } else if (fieldId && fieldId.includes('vipps')) {
             errorId += 'vipps-phone_number';
         } else {
             errorId += 'full_phone_number';

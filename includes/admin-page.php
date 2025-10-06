@@ -341,6 +341,18 @@ function wolve_loyalty_settings_page()
             
             <h2 style="margin-top: 0; margin-right: 150px;"><?php esc_html_e('Account Page Settings', 'wolve-loyalty'); ?></h2>
             <?php settings_errors('wolve_loyalty_mypage'); ?>
+
+            <!-- Shortcode Usage Information -->
+            <div style="background: #f0f8ff; border-left: 4px solid #0073aa; padding: 12px; margin: 20px 0;">
+                <h3 style="margin-top: 0;"><?php esc_html_e('How to Display the Loyalty Profile', 'wolve-loyalty'); ?></h3>
+                <p><?php esc_html_e('To display the customer loyalty profile on any page or post, use the following shortcode:', 'wolve-loyalty'); ?></p>
+                <p style="font-family: monospace; background: #fff; padding: 10px; border: 1px solid #ddd; display: inline-block;">
+                    [wolve_loyalty_profile]
+                </p>
+                <p class="description">
+                    <?php esc_html_e('This shortcode will display the customer\'s loyalty information including their tier, points, and available rewards. The welcome message and colors configured below will be applied to the profile display.', 'wolve-loyalty'); ?>
+                </p>
+            </div>
             
             <table class="form-table">
                 <tbody>
