@@ -276,6 +276,34 @@ function wolve_loyalty_remove_applied_benefit() {
         error_log('No applied rewards found in session.');
     }
 }
+
+/**
+ * Filter to remove tax from loyalty discount fees
+ * This is needed because WooCommerce always applies tax to negative fees (discounts)
+ */
+add_filter('woocommerce_cart_totals_get_fees_from_cart_taxes', 'wolve_loyalty_remove_tax_from_discount_fees', 10, 2);
+function wolve_loyalty_remove_tax_from_discount_fees($fee_taxes, $fee) {
+    // Check if this is our loyalty discount (negative fee with our specific name)
+    if ($fee->name === __('Bonusprogram', 'wolve-loyalty') && $fee->amount < 0) {
+        // Return empty array to indicate no tax should be applied
+        return array();
+    }
+    return $fee_taxes;
+}
+
+/**
+ * Alternative filter to set fee as non-taxable
+ */
+add_filter('woocommerce_cart_fee_taxes', 'wolve_loyalty_remove_fee_taxes', 10, 2);
+function wolve_loyalty_remove_fee_taxes($taxes, $fee) {
+    // Check if this is our loyalty discount
+    if ($fee->object->name === __('Bonusprogram', 'wolve-loyalty') && $fee->object->amount < 0) {
+        // Return empty taxes array
+        return array();
+    }
+    return $taxes;
+}
+
 // Apply the discount to the cart total
 add_filter('woocommerce_cart_calculate_fees', 'wolve_loyalty_add_benefit_discount', 10, 1);
 
@@ -288,7 +316,28 @@ function wolve_loyalty_add_benefit_discount($cart)
     $discount = WC()->session->get('wolve_loyalty_benefit_discount', 0);
 
     if ($discount != 0) {
-        $cart->add_fee( __( 'Bonusprogram', 'wolve-loyalty' ), $discount );
+        // Check if we need to compensate for tax
+        // If store has tax enabled and prices include tax, we may need to adjust
+        $compensate_for_tax = get_option('wolve_loyalty_compensate_tax', 'yes');
+
+        if ($compensate_for_tax === 'yes' && $discount < 0) {
+            // Get the tax rate (assuming standard rate)
+            $tax_rates = WC_Tax::get_rates();
+            if (!empty($tax_rates)) {
+                $tax_rate = array_shift($tax_rates);
+                $rate = isset($tax_rate['rate']) ? $tax_rate['rate'] : 0;
+
+                if ($rate > 0) {
+                    // Adjust discount to compensate for tax that will be added
+                    // If tax is 25%, we need to reduce discount by factor of 1.25
+                    $tax_factor = 1 + ($rate / 100);
+                    $discount = $discount / $tax_factor;
+                }
+            }
+        }
+
+        // Add false as 3rd parameter to mark as non-taxable, empty string as 4th for tax class
+        $cart->add_fee( __( 'Bonusprogram', 'wolve-loyalty' ), $discount, false, '' );
     }
 }
 

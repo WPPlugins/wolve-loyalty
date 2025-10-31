@@ -41,11 +41,12 @@ jQuery(document).ready(function($) {
         const $phoneField = $form.find('#vipps_phone_number');
         const countryCode = $countryCodeField.val();
         const phoneNumber = $phoneField.val().trim();
-        
+        const isAuthenticated = $form.find('[name="is_authenticated"]').val();
+
         // Clear previous errors
         $('.wolve-field-error').removeClass('show').text('');
         $phoneField.removeClass('error');
-        
+
         // Validate phone number
         if (!phoneNumber) {
             $phoneField.addClass('error');
@@ -53,7 +54,7 @@ jQuery(document).ready(function($) {
             $('#error-vipps-phone_number').text(msg).addClass('show');
             return;
         }
-        
+
         const phoneRegex = /^[0-9\s\-\(\)]+$/;  // No + needed since country code is separate
         if (!phoneRegex.test(phoneNumber)) {
             $phoneField.addClass('error');
@@ -61,23 +62,23 @@ jQuery(document).ready(function($) {
             $('#error-vipps-phone_number').text(msg).addClass('show');
             return;
         }
-        
+
         if (phoneNumber.replace(/\D/g, '').length < 6) {  // Shorter since no country code
             $phoneField.addClass('error');
             const msg = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.phone_too_short) ? wolve_vipps_translations.phone_too_short : 'Telefonnummeret er for kort';
             $('#error-vipps-phone_number').text(msg).addClass('show');
             return;
         }
-        
+
         // Combine country code and phone number
         const fullPhoneNumber = countryCode + phoneNumber.replace(/\s+/g, '');
-        
+
         // Hide form and show loading state
         $form.hide();
         $('.vipps-states').show();
         $('.vipps-loading-state').show();
         $('.vipps-success-state, .vipps-error-state').hide();
-        
+
         // Make AJAX request to WordPress
         $.ajax({
             url: wolve_signup_ajax.ajax_url,
@@ -87,7 +88,8 @@ jQuery(document).ready(function($) {
                 nonce: wolve_signup_ajax.nonce,
                 phone_country_code: countryCode,
                 phone_number: phoneNumber,
-                full_phone: fullPhoneNumber  // Send combined version too
+                full_phone: fullPhoneNumber,  // Send combined version too
+                is_authenticated: isAuthenticated
             },
             success: function(response) {
                 if (response.success) {
@@ -161,7 +163,7 @@ jQuery(document).ready(function($) {
                         }, 1000);
                     }
                     
-                    // If we have a login token, reload page with token to trigger login
+                    // If we have a login token (non-authenticated users), reload page with token to trigger login
                     if (response.data.login_token) {
                         setTimeout(function() {
                             console.log('Reloading page with login token...');
@@ -169,6 +171,12 @@ jQuery(document).ready(function($) {
                             const separator = window.location.href.includes('?') ? '&' : '?';
                             window.location.href = window.location.href + separator + 'vipps_login=' + response.data.login_token;
                         }, 3000); // Wait for greeting (1s) + benefits text (1s) + reading time (1s) = 3s total
+                    } else if (isAuthenticated === '1') {
+                        // For authenticated users, just reload the page to show the success state
+                        setTimeout(function() {
+                            console.log('Reloading page for authenticated user...');
+                            window.location.reload();
+                        }, 3000);
                     }
                 } else {
                     // Show error with message

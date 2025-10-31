@@ -5,7 +5,7 @@
  * Author:            josephnimoson
  * Author URI:        https://wolve.ai
  * Tested up to:      6.8.2
- * Version:           1.3.4
+ * Version:           1.3.6
  * Text Domain:       wolve-loyalty
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -254,39 +254,107 @@ class Wolveloyalty
 
     public function handle_customer_created_event($customer_id)
     {
+        // Debug: Log the incoming customer_id
+        error_log('=== WOLVE DEBUG: handle_customer_created_event called ===');
+        error_log('WOLVE DEBUG: Received customer_id parameter: ' . var_export($customer_id, true));
+        error_log('WOLVE DEBUG: customer_id type: ' . gettype($customer_id));
+
+        // Validate the customer_id
+        if (!is_numeric($customer_id) || $customer_id <= 0) {
+            error_log('WOLVE ERROR: Invalid customer_id received: ' . var_export($customer_id, true));
+            return;
+        }
+
+        // Check if automatic member registration is disabled in admin settings
+        $auto_register = get_option('wolve_loyalty_register_all_as_members', 1); // Default to 1 (enabled)
+        if (!$auto_register) {
+            error_log('Skipping automatic member creation for user ID: ' . $customer_id . ' (disabled in admin settings)');
+            return;
+        }
+
         // Check if we should skip automatic member creation (e.g., from signup forms)
         if (apply_filters('wolve_skip_auto_member_creation', false)) {
             error_log('Skipping automatic member creation for user ID: ' . $customer_id . ' (handled by form)');
             return;
         }
 
-        error_log('Customer created with ID: ' . $customer_id);
-        add_action('profile_update', function ($user_id, $old_user_data) use ($customer_id) {
-            if ($user_id == $customer_id) {
-                $phone_number = get_user_meta($user_id, 'billing_phone', true);
-                error_log('Phone number after profile update for user ID: ' . $user_id . ' is ' . $phone_number);
+        // Verify we have a valid WordPress user
+        $user = get_userdata($customer_id);
+        if (!$user) {
+            error_log('WOLVE ERROR: No WordPress user found with ID: ' . $customer_id);
+            return;
+        }
 
-                $customer = get_userdata($user_id);
-                
-                // Prepare member data with all available fields
-                $member_data = array(
-                    'phone_number' => $phone_number,
-                    'external_id' => $customer_id,
-                    'email' => $customer->user_email,
-                    'first_name' => get_user_meta($user_id, 'billing_first_name', true) ?: $customer->first_name,
-                    'last_name' => get_user_meta($user_id, 'billing_last_name', true) ?: $customer->last_name,
-                    'address' => get_user_meta($user_id, 'billing_address_1', true),
-                    'postal_code' => get_user_meta($user_id, 'billing_postcode', true),
-                    'country' => get_user_meta($user_id, 'billing_country', true),
-                    'accepts_sms' => true,  // Default to true, you may want to make this configurable
-                    'accepts_email' => true // Default to true, you may want to make this configurable
-                );
+        error_log('WOLVE DEBUG: Found WordPress user - username: ' . $user->user_login . ', email: ' . $user->user_email);
 
-                error_log('Member data to be sent to Wolve API: ' . print_r($member_data, true));
-                $platform_api = new Wolve_Loyalty_PlatformAPI();
-                $platform_api->create_member($member_data);
-            }
-        }, 10, 2);
+        // Get phone number directly
+        $phone_number = get_user_meta($customer_id, 'billing_phone', true);
+
+        if (empty($phone_number)) {
+            error_log('WOLVE DEBUG: No phone number yet, scheduling retry on profile_update');
+            // Schedule a retry after profile update
+            $plugin_instance = $this;
+            add_action('profile_update', function ($user_id, $old_user_data) use ($customer_id, $plugin_instance) {
+                if ($user_id == $customer_id) {
+                    error_log('WOLVE DEBUG: profile_update triggered for user ' . $user_id);
+                    $plugin_instance->create_member_from_user($user_id);
+                }
+            }, 10, 2);
+        } else {
+            error_log('WOLVE DEBUG: Phone number found, creating member immediately');
+            // Create member immediately
+            $this->create_member_from_user($customer_id);
+        }
+    }
+
+    /**
+     * Create a Wolve member from a WordPress user
+     *
+     * @param int $user_id The WordPress user ID
+     */
+    private function create_member_from_user($user_id)
+    {
+        // Validate user ID
+        if (!is_numeric($user_id) || $user_id <= 0) {
+            error_log('WOLVE ERROR: Invalid user_id for member creation: ' . var_export($user_id, true));
+            return;
+        }
+
+        error_log('WOLVE DEBUG: create_member_from_user called with user_id: ' . $user_id);
+
+        $phone_number = get_user_meta($user_id, 'billing_phone', true);
+        if (empty($phone_number)) {
+            error_log('WOLVE DEBUG: No phone number found for user ' . $user_id . ', skipping member creation');
+            return;
+        }
+
+        $customer = get_userdata($user_id);
+        if (!$customer) {
+            error_log('WOLVE ERROR: Could not get userdata for ID: ' . $user_id);
+            return;
+        }
+
+        // Prepare member data with all available fields
+        $member_data = array(
+            'phone_number' => $phone_number,
+            'external_id' => (string) $user_id,  // Explicitly cast to string and use the verified user_id
+            'email' => $customer->user_email,
+            'first_name' => get_user_meta($user_id, 'billing_first_name', true) ?: $customer->first_name,
+            'last_name' => get_user_meta($user_id, 'billing_last_name', true) ?: $customer->last_name,
+            'address' => get_user_meta($user_id, 'billing_address_1', true),
+            'postal_code' => get_user_meta($user_id, 'billing_postcode', true),
+            'country' => get_user_meta($user_id, 'billing_country', true),
+            'accepts_sms' => true,  // Default to true, you may want to make this configurable
+            'accepts_email' => true // Default to true, you may want to make this configurable
+        );
+
+        // Debug: Log the external_id specifically
+        error_log('WOLVE DEBUG: Creating member with WordPress user ID: ' . $user_id);
+        error_log('WOLVE DEBUG: external_id in member_data: ' . $member_data['external_id']);
+        error_log('WOLVE DEBUG: Full member data: ' . print_r($member_data, true));
+
+        $platform_api = new Wolve_Loyalty_PlatformAPI();
+        $platform_api->create_member($member_data);
     }
 
 }
@@ -329,15 +397,9 @@ function wolve_loyalty_wooc_extra_register_fields()
         <label for="reg_phone_country_code">
             <?php _e( 'Phone', 'woocommerce' ); ?> <span class="required">*</span>
         </label>
-        <input type="text"
-               name="phone_country_code"
-               id="reg_phone_country_code"
-               class="input-text"
-               placeholder="+1"
-               maxlength="4" /* allows e.g. +358 */
-               style="width:80px;text-align:center;"
-               value="<?php echo esc_attr( $country_code_value ); ?>"
-               required />
+        <input type="text" name="phone_country_code" id="reg_phone_country_code" class="input-text" placeholder="+1"
+            maxlength="4" /* allows e.g. +358 */ style="width:80px;text-align:center;"
+            value="<?php echo esc_attr( $country_code_value ); ?>" required />
     </p>
 
     <!-- Local phone number (label kept for accessibility, visually hidden) -->
@@ -345,12 +407,8 @@ function wolve_loyalty_wooc_extra_register_fields()
         <label for="reg_phone_number" class="screen-reader-text" style="position:absolute;left:-9999px;">
             <?php _e( 'Phone number', 'woocommerce' ); ?> <span class="required">*</span>
         </label>
-        <input type="text"
-               name="phone_number"
-               id="reg_phone_number"
-               class="input-text"
-               value="<?php echo esc_attr( $phone_number_value ); ?>"
-               required />
+        <input type="text" name="phone_number" id="reg_phone_number" class="input-text"
+            value="<?php echo esc_attr( $phone_number_value ); ?>" required />
     </p>
 
 </div>
@@ -365,6 +423,16 @@ add_action('woocommerce_register_post', 'wolve_loyalty_validate_phone_number', 1
 function wolve_loyalty_validate_phone_number($username, $email, $validation_errors)
 {
     $require_phone = get_option('wolve_loyalty_require_phone_field');
+
+    // Skip for REST API and WP AJAX requests (API/non-browser)
+    if ( defined('REST_REQUEST') && REST_REQUEST ) {
+        return $validation_errors;
+    }
+    if ( function_exists('wp_doing_ajax') && wp_doing_ajax() ) {
+        return $validation_errors;
+    }
+
+    // Browser form submissions only
     if ( $require_phone ) {
         if ( empty( $_POST['phone_country_code'] ) || empty( $_POST['phone_number'] ) ) {
             $validation_errors->add( 'billing_phone_error',
@@ -392,7 +460,6 @@ function wolve_loyalty_save_phone_number($customer_id)
         update_user_meta( $customer_id, 'billing_phone', $full_phone );
     }
 }
-add_action('woocommerce_created_customer', 'wolve_loyalty_save_phone_number');
 
 
 new Wolveloyalty();

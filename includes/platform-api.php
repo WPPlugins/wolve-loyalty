@@ -32,12 +32,13 @@ class Wolve_Loyalty_PlatformAPI
         // Endpoint URL for creating a member
         $api_url = $this->base_url . '/company/member';
 
-        // Log the API call
-        error_log('Creating member with data: ' . print_r($member_data, true));
 
         // Prepare data for the API request - only include non-empty values
         $data = [];
-        
+
+        // Add POS field for WooCommerce source - Critical for external_id storage!
+        $data['pos'] = 'woocommerce';
+
         // Required fields
         if (!empty($member_data['phone_number'])) {
             $data["phoneNumber"] = $member_data['phone_number'];
@@ -72,6 +73,7 @@ class Wolve_Loyalty_PlatformAPI
             $data["acceptsEmail"] = (bool)$member_data['accepts_email'];
         }
 
+
         // Send the request
         $response = wp_remote_post($api_url, [
             'method' => 'POST',
@@ -86,14 +88,10 @@ class Wolve_Loyalty_PlatformAPI
 
         // Log the API response
         if (is_wp_error($response)) {
-            error_log('Error in creating member: ' . $response->get_error_message());
             return false;
         } else {
             $response_code = wp_remote_retrieve_response_code($response);
             $response_body = wp_remote_retrieve_body($response);
-
-            error_log('HTTP response code: ' . $response_code);
-            error_log('API response body: ' . $response_body);
 
             if ($response_code == 200 || $response_code == 201) {
                 return json_decode($response_body, true);
@@ -109,7 +107,6 @@ class Wolve_Loyalty_PlatformAPI
         $api_url = $this->base_url . '/receipt';
 
         // Log the data before sending the request
-        error_log('Sending receipt data to API: ' . print_r($data, true));
 
         $response = wp_remote_post($api_url, [
             'method' => 'POST',
@@ -128,8 +125,6 @@ class Wolve_Loyalty_PlatformAPI
         } else {
             $response_code = wp_remote_retrieve_response_code($response);
             $response_body = wp_remote_retrieve_body($response);
-            error_log('HTTP response code: ' . $response_code);
-            error_log('API response body: ' . $response_body);
         }
     }
     public function save_pos($data)
@@ -137,7 +132,6 @@ class Wolve_Loyalty_PlatformAPI
         $api_url = $this->base_url . '/company/pos';
 
         // Log the data before sending the request
-        error_log('Sending receipt data to API: ' . print_r($data, true));
 
         $response = wp_remote_post($api_url, [
             'method' => 'POST',
@@ -156,8 +150,6 @@ class Wolve_Loyalty_PlatformAPI
         } else {
             $response_code = wp_remote_retrieve_response_code($response);
             $response_body = wp_remote_retrieve_body($response);
-            error_log('HTTP response code: ' . $response_code);
-            error_log('API response body: ' . $response_body);
             if ($response_code == 200) {
                 return json_decode($response_body, true);
             } else {
@@ -200,9 +192,6 @@ class Wolve_Loyalty_PlatformAPI
             $response_code = wp_remote_retrieve_response_code($response);
             $response_body = wp_remote_retrieve_body($response);
 
-            error_log('HTTP response code: ' . $response_code);
-            error_log('Response Body: ' . $response_body);
-
             if ($response_code == 200) {
                 return json_decode($response_body, true);
             } else {
@@ -215,8 +204,6 @@ class Wolve_Loyalty_PlatformAPI
         // Endpoint URL for creating a Vipps member
         $api_url = $this->base_url . '/vipps/member';
 
-        // Log the API call
-        error_log('Creating Vipps member with phone: ' . $phone_number . ($external_id ? ', external_id: ' . $external_id : ''));
 
         // Prepare data for the API request
         $data = [
@@ -251,9 +238,6 @@ class Wolve_Loyalty_PlatformAPI
         $response_code = wp_remote_retrieve_response_code($response);
         $response_body = wp_remote_retrieve_body($response);
 
-        error_log('Vipps API Response Code: ' . $response_code);
-        error_log('Vipps API Response Body: ' . $response_body);
-
         // Clear status-based handling
         if ($response_code == 201) {
             // New member created
@@ -271,7 +255,6 @@ class Wolve_Loyalty_PlatformAPI
 
         } else {
             // Any error (400 or other)
-            error_log('Vipps API Error - Response Code: ' . $response_code);
             return false;
         }
     }
@@ -288,9 +271,6 @@ class Wolve_Loyalty_PlatformAPI
 
         // Endpoint URL for fetching loyalty programs
         $api_url = $this->base_url . '/company/loyalty-programs';
-
-        // Log the API call
-        error_log('Fetching loyalty programs from API');
 
         // Send the GET request
         $response = wp_remote_get($api_url, [
@@ -310,9 +290,6 @@ class Wolve_Loyalty_PlatformAPI
         $response_code = wp_remote_retrieve_response_code($response);
         $response_body = wp_remote_retrieve_body($response);
 
-        error_log('Loyalty Programs API Response Code: ' . $response_code);
-        error_log('Loyalty Programs API Response Body: ' . $response_body);
-
         if ($response_code == 200) {
             $result = json_decode($response_body, true);
 
@@ -325,6 +302,56 @@ class Wolve_Loyalty_PlatformAPI
             return $programs;
         } else {
             error_log('Failed to fetch loyalty programs. Response code: ' . $response_code);
+            return false;
+        }
+    }
+
+    public function get_member($phone_number)
+    {
+        if (empty($phone_number)) {
+            error_log('get_member: Phone number is missing.');
+            return false;
+        }
+
+        // Ensure phone number is properly URL encoded
+        if (!preg_match('/^%2b/i', $phone_number)) {
+            $phone_number = rawurlencode($phone_number);
+            // Ensure "+" is represented in lowercase – %2b instead of %2B.
+            $phone_number = preg_replace('/%2B/i', '%2b', $phone_number);
+        }
+
+        // Endpoint URL for fetching member
+        $api_url = $this->base_url . '/company/member?phoneNumber=' . $phone_number;
+
+        // Log the API call
+        error_log('Checking if member exists with phone: ' . $phone_number);
+
+        // Send the GET request
+        $response = wp_remote_get($api_url, [
+            'headers' => [
+                'key' => $this->api_key
+            ],
+            'timeout' => 15,
+        ]);
+
+        // Check for errors
+        if (is_wp_error($response)) {
+            error_log('Error checking member: ' . $response->get_error_message());
+            return false;
+        }
+
+        // Get response code and body
+        $response_code = wp_remote_retrieve_response_code($response);
+        $response_body = wp_remote_retrieve_body($response);
+
+        if ($response_code == 200) {
+            // Member exists
+            return json_decode($response_body, true);
+        } else if ($response_code == 404) {
+            // Member does not exist
+            return null;  // Return null to distinguish from error (false)
+        } else {
+            // Other error
             return false;
         }
     }

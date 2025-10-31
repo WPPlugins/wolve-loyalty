@@ -473,6 +473,11 @@ function wolve_loyalty_settings_page()
             $updated = true;
         }
 
+        // Save tax compensation setting
+        $compensate_tax = isset($_POST['wolve_loyalty_compensate_tax']) ? 'yes' : 'no';
+        update_option('wolve_loyalty_compensate_tax', $compensate_tax);
+        $updated = true;
+
         // Save product points settings
         // Enable/disable checkbox
         $points_enabled = isset($_POST['wolve_loyalty_points_enabled']) ? 'yes' : 'no';
@@ -578,6 +583,24 @@ function wolve_loyalty_settings_page()
                                    style="width: 100%; max-width: 400px;">
                             <p class="description">
                                 <?php esc_html_e('Text shown when a user has no rewards available.', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_compensate_tax"><?php esc_html_e('Tax Compensation', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <label>
+                                <input type="checkbox"
+                                       id="wolve_loyalty_compensate_tax"
+                                       name="wolve_loyalty_compensate_tax"
+                                       value="yes"
+                                       <?php checked(get_option('wolve_loyalty_compensate_tax', 'yes'), 'yes'); ?>>
+                                <?php esc_html_e('Compensate for tax on cashpoint discounts', 'wolve-loyalty'); ?>
+                            </label>
+                            <p class="description">
+                                <?php esc_html_e('Enable this if cashpoint discounts are being taxed incorrectly (e.g., 100 points becomes 125 points deduction). This will adjust the discount amount to compensate for WooCommerce applying tax to negative fees.', 'wolve-loyalty'); ?>
                             </p>
                         </td>
                     </tr>
@@ -1042,6 +1065,7 @@ function wolve_loyalty_settings()
     register_setting('wolve_loyalty_options', 'wolve_loyalty_api_key', 'sanitize_text_field');
     register_setting('wolve_loyalty_options', 'wolve_loyalty_company_id', 'sanitize_text_field');
     register_setting('wolve_loyalty_options', 'wolve_loyalty_require_phone_field', 'absint');
+    register_setting('wolve_loyalty_options', 'wolve_loyalty_register_all_as_members', 'absint');
     
     // Signup form tab settings - handled manually, not through Settings API
     // register_setting('wolve_loyalty_signup_options', 'wolve_loyalty_signup_defaults', 'wolve_loyalty_sanitize_signup_defaults');
@@ -1077,6 +1101,13 @@ function wolve_loyalty_settings()
         'wolve-loyalty',
         'wolve_loyalty_main_section'
     );
+    add_settings_field(
+        'wolve_loyalty_register_all_as_members',
+        'Automatic Member Registration',
+        'wolve_loyalty_register_all_as_members_callback',
+        'wolve-loyalty',
+        'wolve_loyalty_main_section'
+    );
 }
 
 // Callbacks for displaying fields
@@ -1096,6 +1127,11 @@ function wolve_loyalty_require_phone_field_callback()
 {
     $option = get_option('wolve_loyalty_require_phone_field');
     echo "<input type='checkbox' name='wolve_loyalty_require_phone_field' value='1' " . checked(1, $option, false) . " /> Enable phone number field on registration";
+}
+function wolve_loyalty_register_all_as_members_callback()
+{
+    $option = get_option('wolve_loyalty_register_all_as_members', 1); // Default to 1 (enabled)
+    echo "<input type='checkbox' name='wolve_loyalty_register_all_as_members' value='1' " . checked(1, $option, false) . " /> Register all customers who sign up as members";
 }
 
 function wolve_loyalty_sanitize_signup_defaults($input)

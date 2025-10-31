@@ -127,6 +127,8 @@ class Wolve_Vipps_Signup_Form {
         // Pre-fill data if user is logged in
         $current_user = wp_get_current_user();
         $prefill_data = [];
+        $is_member = false;  // Track if logged-in user is already a member in Wolve
+
         if ($current_user->ID) {
             $prefill_data = [
                 'email' => $current_user->user_email,
@@ -137,12 +139,28 @@ class Wolve_Vipps_Signup_Form {
                 'postal_code' => get_user_meta($current_user->ID, 'billing_postcode', true),
                 'country' => get_user_meta($current_user->ID, 'billing_country', true)
             ];
+
+            // Check if user exists as member in Wolve API
+            if (!empty($prefill_data['phone_number'])) {
+                $api = new Wolve_Loyalty_PlatformAPI();
+                $member_check = $api->get_member($prefill_data['phone_number']);
+
+                // If member_check returns array (200 response), member exists
+                // If member_check returns null (404 response), member doesn't exist
+                // If member_check returns false (error), treat as non-member for safety
+                if (is_array($member_check)) {
+                    $is_member = true;
+                    error_log('Vipps Form: Logged-in user IS a member in Wolve API');
+                } else {
+                    error_log('Vipps Form: Logged-in user is NOT a member in Wolve API');
+                }
+            }
         }
 
         ob_start();
         ?>
 <div class="wolve-vipps-signup-container">
-    <?php if (!empty($atts['form_title']) && !is_user_logged_in()): ?>
+    <?php if (!empty($atts['form_title']) && (!is_user_logged_in() || !$is_member)): ?>
     <h2 class="wolve-signup-title"><?php echo esc_html($atts['form_title']); ?></h2>
     <?php endif; ?>
 
@@ -150,7 +168,7 @@ class Wolve_Vipps_Signup_Form {
     <p class="wolve-signup-description"><?php echo esc_html($atts['form_description']); ?></p>
     <?php endif; ?>
 
-    <?php if (!is_user_logged_in()): ?>
+    <?php if (!is_user_logged_in() || !$is_member): ?>
     <!-- Tab Navigation -->
     <div class="wolve-vipps-tabs">
         <button type="button" class="wolve-tab-button active" data-tab="vipps">
@@ -166,13 +184,13 @@ class Wolve_Vipps_Signup_Form {
 
     <!-- Vipps Tab Content -->
     <div class="wolve-tab-content" id="vipps-tab">
-        <?php if (is_user_logged_in()): ?>
-        <?php 
+        <?php if (is_user_logged_in() && $is_member): ?>
+        <?php
                     // Get logged-in user's display name
                     $logged_in_user = wp_get_current_user();
                     $display_name = $logged_in_user->display_name ?: $logged_in_user->first_name ?: __('Member', 'wolve-loyalty');
                     ?>
-        <!-- Show success state directly for logged-in users -->
+        <!-- Show success state for logged-in users who are members -->
         <div class="vipps-states" style="display: block;">
             <div class="vipps-success-state" style="display: block;">
                 <div class="vipps-checkmark">✓</div>
@@ -183,12 +201,18 @@ class Wolve_Vipps_Signup_Form {
             </div>
         </div>
         <?php else: ?>
+        <?php
+        // Show form for:
+        // 1. Non-logged-in users
+        // 2. Logged-in users who are not members yet
+        ?>
         <form class="wolve-signup-form wolve-vipps-form">
             <?php wp_nonce_field('wolve_signup_nonce', 'wolve_vipps_nonce_field'); ?>
 
             <input type="hidden" name="visible_fields" value="phone_number">
             <input type="hidden" name="redirect_url" value="<?php echo esc_attr($atts['redirect_url']); ?>">
             <input type="hidden" name="success_message" value="<?php echo esc_attr($atts['success_message']); ?>">
+            <input type="hidden" name="is_authenticated" value="<?php echo is_user_logged_in() ? '1' : '0'; ?>">
 
             <!-- Phone Number Field with Country Code -->
             <div class="wolve-form-field wolve-field-phone_number">
@@ -197,14 +221,42 @@ class Wolve_Vipps_Signup_Form {
                     <span class="required">*</span>
                 </label>
                 <div class="wolve-phone-input-group">
+                    <?php
+                    // Extract country code and number from prefilled phone if available
+                    $default_country_code = '+47';
+                    $phone_number_value = '';
+
+                    if (is_user_logged_in() && !empty($prefill_data['phone_number'])) {
+                        $full_phone = $prefill_data['phone_number'];
+                        // Try to extract country code - check known Nordic codes first
+                        $nordic_codes = ['+47', '+46', '+45', '+358'];
+                        $matched = false;
+
+                        foreach ($nordic_codes as $code) {
+                            if (strpos($full_phone, $code) === 0) {
+                                $default_country_code = $code;
+                                $phone_number_value = substr($full_phone, strlen($code));
+                                $matched = true;
+                                break;
+                            }
+                        }
+
+                        // Fallback to generic pattern if no Nordic code matched
+                        if (!$matched && preg_match('/^(\+\d{1,3})(\d+)$/', $full_phone, $matches)) {
+                            $default_country_code = $matches[1];
+                            $phone_number_value = $matches[2];
+                        }
+                    }
+                    ?>
                     <select name="phone_country_code" id="vipps_phone_country_code" class="wolve-country-code-select"
                         required>
-                        <option value="+47">🇳🇴 +47</option>
-                        <option value="+46">🇸🇪 +46</option>
-                        <option value="+45">🇩🇰 +45</option>
-                        <option value="+358">🇫🇮 +358</option>
+                        <option value="+47" <?php selected($default_country_code, '+47'); ?>>🇳🇴 +47</option>
+                        <option value="+46" <?php selected($default_country_code, '+46'); ?>>🇸🇪 +46</option>
+                        <option value="+45" <?php selected($default_country_code, '+45'); ?>>🇩🇰 +45</option>
+                        <option value="+358" <?php selected($default_country_code, '+358'); ?>>🇫🇮 +358</option>
                     </select>
-                    <input type="tel" name="phone_number" id="vipps_phone_number" placeholder="123 45 678" required>
+                    <input type="tel" name="phone_number" id="vipps_phone_number" placeholder="123 45 678"
+                           value="<?php echo esc_attr($phone_number_value); ?>" required>
                 </div>
                 <span class="wolve-field-error" id="error-vipps-phone_number"></span>
             </div>
@@ -398,6 +450,10 @@ class Wolve_Vipps_Signup_Form {
             return;
         }
 
+        // Check if user is already authenticated
+        $is_authenticated = isset($_POST['is_authenticated']) && $_POST['is_authenticated'] === '1';
+        $current_user_id = get_current_user_id();
+
         // Get phone number - either combined or separate fields
         if (isset($_POST['full_phone']) && !empty($_POST['full_phone'])) {
             // Use the combined phone number from JS
@@ -408,7 +464,7 @@ class Wolve_Vipps_Signup_Form {
             $number = isset($_POST['phone_number']) ? sanitize_text_field($_POST['phone_number']) : '';
             $phone_number = $country_code . preg_replace('/\s+/', '', $number);
         }
-        
+
         // Validate phone number
         if (empty($phone_number) || strlen($phone_number) < 8) {
             wp_send_json_error(['message' => __('Phone number is required.', 'wolve-loyalty')]);
@@ -420,41 +476,56 @@ class Wolve_Vipps_Signup_Form {
             $phone_number = '+' . $phone_number;
         }
 
-        // Step 1: Create WordPress user FIRST with phone number
-        // Generate username from phone (remove non-digits for username)
-        $username = 'user_' . preg_replace('/[^0-9]/', '', $phone_number);
-        $temp_email = $username . '@pending.vipps';  // Temporary email until we get real one from Vipps
-        
-        // Check if user already exists with this phone
-        $existing_users = get_users([
-            'meta_key' => 'billing_phone',
-            'meta_value' => $phone_number,
-            'number' => 1
-        ]);
-        
-        if (!empty($existing_users)) {
-            $user_id = $existing_users[0]->ID;
+        // Step 1: Determine the WordPress user
+        if ($is_authenticated && $current_user_id) {
+            // User is already logged in - use their existing account
+            $user_id = $current_user_id;
             $user_created = false;
-            error_log('Wolve Loyalty: Existing user found with phone ' . $phone_number . ', ID: ' . $user_id);
-        } else {
-            // Create new WordPress user
-            $random_password = wp_generate_password(12, false);
 
-            // Set flag to prevent automatic member creation via hooks
-            add_filter('wolve_skip_auto_member_creation', '__return_true');
-
-            $user_id = wp_create_user($username, $random_password, $temp_email);
-            
-            if (!is_wp_error($user_id)) {
-                $user_created = true;
-                // Store phone number immediately
+            // Update their phone number if not already set
+            $existing_phone = get_user_meta($user_id, 'billing_phone', true);
+            if (empty($existing_phone)) {
                 update_user_meta($user_id, 'billing_phone', $phone_number);
-                update_user_meta($user_id, 'pending_vipps_verification', true);
-                error_log('Wolve Loyalty: Created temporary WordPress user with ID ' . $user_id . ' for phone ' . $phone_number);
+            }
+
+            error_log('Wolve Loyalty: Using authenticated user ID ' . $user_id . ' for Vipps signup');
+        } else {
+            // Not authenticated - create or find WordPress user
+            // Generate username from phone (remove non-digits for username)
+            $username = 'user_' . preg_replace('/[^0-9]/', '', $phone_number);
+            $temp_email = $username . '@pending.vipps';  // Temporary email until we get real one from Vipps
+
+            // Check if user already exists with this phone
+            $existing_users = get_users([
+                'meta_key' => 'billing_phone',
+                'meta_value' => $phone_number,
+                'number' => 1
+            ]);
+
+            if (!empty($existing_users)) {
+                $user_id = $existing_users[0]->ID;
+                $user_created = false;
+                error_log('Wolve Loyalty: Existing user found with phone ' . $phone_number . ', ID: ' . $user_id);
             } else {
-                error_log('Wolve Loyalty: Failed to create WordPress user - ' . $user_id->get_error_message());
-                wp_send_json_error(['message' => __('Failed to create user account. Please try again.', 'wolve-loyalty')]);
-                return;
+                // Create new WordPress user
+                $random_password = wp_generate_password(12, false);
+
+                // Set flag to prevent automatic member creation via hooks
+                add_filter('wolve_skip_auto_member_creation', '__return_true');
+
+                $user_id = wp_create_user($username, $random_password, $temp_email);
+
+                if (!is_wp_error($user_id)) {
+                    $user_created = true;
+                    // Store phone number immediately
+                    update_user_meta($user_id, 'billing_phone', $phone_number);
+                    update_user_meta($user_id, 'pending_vipps_verification', true);
+                    error_log('Wolve Loyalty: Created temporary WordPress user with ID ' . $user_id . ' for phone ' . $phone_number);
+                } else {
+                    error_log('Wolve Loyalty: Failed to create WordPress user - ' . $user_id->get_error_message());
+                    wp_send_json_error(['message' => __('Failed to create user account. Please try again.', 'wolve-loyalty')]);
+                    return;
+                }
             }
         }
 
@@ -530,18 +601,19 @@ class Wolve_Vipps_Signup_Form {
                 }
             }
             
-            // Instead of trying to login via AJAX (which doesn't work),
-            // create a login token that will be used after page reload
+            // Create login token only for non-authenticated users
             $login_token = null;
-            if ($user_id && !is_wp_error($user_id)) {
-                // Generate a secure login token
+            if (!$is_authenticated && $user_id && !is_wp_error($user_id)) {
+                // Generate a secure login token for auto-login
                 $login_token = wp_generate_password(32, false);
-                
+
                 // Store the user ID in a transient with the token as key
                 // Valid for 60 seconds - enough time for page reload
                 set_transient('vipps_login_' . $login_token, $user_id, 60);
-                
+
                 error_log('Wolve Loyalty: Created login token for user ID ' . $user_id);
+            } else if ($is_authenticated) {
+                error_log('Wolve Loyalty: Skipping login token generation for already authenticated user');
             }
 
             // Success response - different message based on new vs existing member

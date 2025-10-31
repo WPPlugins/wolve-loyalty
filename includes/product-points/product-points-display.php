@@ -64,7 +64,6 @@ function wolve_loyalty_product_points_shortcode($atts = [])
     $loyalty_programs = $wolve_loyalty_api->get_loyalty_programs();
 
     if (!$loyalty_programs || !is_array($loyalty_programs)) {
-        error_log('Wolve Loyalty: Failed to fetch loyalty programs');
         return '';
     }
 
@@ -72,22 +71,17 @@ function wolve_loyalty_product_points_shortcode($atts = [])
     $cashback_percentage = 0;
     $active_program_name = '';
 
-    // Debug logging
-    error_log('Wolve Loyalty Product Points: Programs data: ' . print_r($loyalty_programs, true));
-
     foreach ($loyalty_programs as $program) {
         // Check for cashPoints with capital P (as shown in actual API response)
         if (isset($program['cashPoints'])) {
             $cashback_percentage = floatval($program['cashPoints']);
             $active_program_name = $program['title'] ?? '';
-            error_log('Wolve Loyalty: Found cashPoints: ' . $cashback_percentage . '% in program: ' . $active_program_name);
             break;
         }
         // Also check for cashpoints with lowercase p for backward compatibility
         elseif (isset($program['cashpoints'])) {
             $cashback_percentage = floatval($program['cashpoints']);
             $active_program_name = $program['title'] ?? '';
-            error_log('Wolve Loyalty: Found cashpoints: ' . $cashback_percentage . '% in program: ' . $active_program_name);
             break;
         }
     }
