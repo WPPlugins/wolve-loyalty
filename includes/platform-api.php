@@ -204,17 +204,11 @@ class Wolve_Loyalty_PlatformAPI
         // Endpoint URL for creating a Vipps member
         $api_url = $this->base_url . '/vipps/member';
 
-
-        // Prepare data for the API request
+        // Simplified data - no 'pos' or 'externalId' needed
+        // Backend creates WooCommerce user directly
         $data = [
-            'phoneNumber' => $phone_number,
-            'pos' => 'woocommerce'  // Always include POS for WooCommerce source
+            'phoneNumber' => $phone_number
         ];
-
-        // Add external_id if provided
-        if ($external_id) {
-            $data['externalId'] = strval($external_id);
-        }
 
         // Send the POST request
         $response = wp_remote_post($api_url, [
@@ -225,7 +219,7 @@ class Wolve_Loyalty_PlatformAPI
             ],
             'body' => wp_json_encode($data),
             'data_format' => 'body',
-            'timeout' => 480  // 8 minutes for Vipps user interaction
+            'timeout' => 180  // 3 minutes - matches actual Vipps CIBA timeout
         ]);
 
         // Check for errors
@@ -238,12 +232,24 @@ class Wolve_Loyalty_PlatformAPI
         $response_code = wp_remote_retrieve_response_code($response);
         $response_body = wp_remote_retrieve_body($response);
 
+        // Log response for debugging (remove in production)
+        error_log('Vipps API Response Code: ' . $response_code);
+        error_log('Vipps API Response Body: ' . $response_body);
+
         // Clear status-based handling
         if ($response_code == 201) {
-            // New member created
+            // New member created with WooCommerce user
             $result = json_decode($response_body, true);
             $result['status'] = 'new_member';
             $result['response_code'] = $response_code;
+
+            // Log successful creation with WooCommerce ID
+            if (isset($result['data']['externalId']['woocommerce'])) {
+                error_log('Vipps member created successfully - WooCommerce ID: ' . $result['data']['externalId']['woocommerce']);
+            } else {
+                error_log('Vipps member created but no WooCommerce ID found in response');
+            }
+
             return $result;
 
         } else if ($response_code == 409 || $response_code == 200) {
@@ -251,10 +257,16 @@ class Wolve_Loyalty_PlatformAPI
             $result = json_decode($response_body, true) ?: [];
             $result['status'] = 'existing_member';
             $result['response_code'] = $response_code;
+
+            // Log existing member
+            error_log('Vipps member already exists for phone: ' . $phone_number);
+
             return $result;
 
         } else {
             // Any error (400 or other)
+            error_log('Vipps API Error - Response Code: ' . $response_code);
+            error_log('Error Body: ' . $response_body);
             return false;
         }
     }
