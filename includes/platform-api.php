@@ -200,15 +200,48 @@ class Wolve_Loyalty_PlatformAPI
         }
     }
 
+    public function get_loyalty_programs() {
+        // Endpoint URL for fetching loyalty programs
+        $api_url = $this->base_url . '/company/loyalty-programs';
+
+        $response = wp_remote_get($api_url, [
+            'headers' => [
+                'key' => $this->api_key,
+            ],
+            'timeout' => 15,
+        ]);
+
+        if (is_wp_error($response)) {
+            error_log('Error fetching loyalty programs: ' . $response->get_error_message());
+            return [];
+        }
+
+        $response_code = wp_remote_retrieve_response_code($response);
+        $response_body = wp_remote_retrieve_body($response);
+
+        if ($response_code == 200) {
+            return json_decode($response_body, true);
+        } else {
+            error_log('Failed to fetch loyalty programs. Response code: ' . $response_code);
+            return [];
+        }
+    }
+
     public function create_vipps_member($phone_number, $external_id = null) {
         // Endpoint URL for creating a Vipps member
         $api_url = $this->base_url . '/vipps/member';
 
-        // Simplified data - no 'pos' or 'externalId' needed
-        // Backend creates WooCommerce user directly
+
+        // Prepare data for the API request
         $data = [
-            'phoneNumber' => $phone_number
+            'phoneNumber' => $phone_number,
+            'pos' => 'woocommerce'  // Always include POS for WooCommerce source
         ];
+
+        // Add external_id if provided
+        if ($external_id) {
+            $data['externalId'] = strval($external_id);
+        }
 
         // Send the POST request
         $response = wp_remote_post($api_url, [
@@ -219,7 +252,7 @@ class Wolve_Loyalty_PlatformAPI
             ],
             'body' => wp_json_encode($data),
             'data_format' => 'body',
-            'timeout' => 180  // 3 minutes - matches actual Vipps CIBA timeout
+            'timeout' => 480  // 8 minutes for Vipps user interaction
         ]);
 
         // Check for errors
@@ -232,24 +265,12 @@ class Wolve_Loyalty_PlatformAPI
         $response_code = wp_remote_retrieve_response_code($response);
         $response_body = wp_remote_retrieve_body($response);
 
-        // Log response for debugging (remove in production)
-        error_log('Vipps API Response Code: ' . $response_code);
-        error_log('Vipps API Response Body: ' . $response_body);
-
         // Clear status-based handling
         if ($response_code == 201) {
-            // New member created with WooCommerce user
+            // New member created
             $result = json_decode($response_body, true);
             $result['status'] = 'new_member';
             $result['response_code'] = $response_code;
-
-            // Log successful creation with WooCommerce ID
-            if (isset($result['data']['externalId']['woocommerce'])) {
-                error_log('Vipps member created successfully - WooCommerce ID: ' . $result['data']['externalId']['woocommerce']);
-            } else {
-                error_log('Vipps member created but no WooCommerce ID found in response');
-            }
-
             return $result;
 
         } else if ($response_code == 409 || $response_code == 200) {
@@ -257,63 +278,10 @@ class Wolve_Loyalty_PlatformAPI
             $result = json_decode($response_body, true) ?: [];
             $result['status'] = 'existing_member';
             $result['response_code'] = $response_code;
-
-            // Log existing member
-            error_log('Vipps member already exists for phone: ' . $phone_number);
-
             return $result;
 
         } else {
             // Any error (400 or other)
-            error_log('Vipps API Error - Response Code: ' . $response_code);
-            error_log('Error Body: ' . $response_body);
-            return false;
-        }
-    }
-
-    public function get_loyalty_programs()
-    {
-        // Check for cached data first (5 minutes cache)
-        $cache_key = 'wolve_loyalty_programs_cache';
-        $cached_data = get_transient($cache_key);
-
-        if ($cached_data !== false) {
-            return $cached_data;
-        }
-
-        // Endpoint URL for fetching loyalty programs
-        $api_url = $this->base_url . '/company/loyalty-programs';
-
-        // Send the GET request
-        $response = wp_remote_get($api_url, [
-            'headers' => [
-                'key' => $this->api_key
-            ],
-            'timeout' => 15,
-        ]);
-
-        // Check for errors
-        if (is_wp_error($response)) {
-            error_log('Error fetching loyalty programs: ' . $response->get_error_message());
-            return false;
-        }
-
-        // Get response code and body
-        $response_code = wp_remote_retrieve_response_code($response);
-        $response_body = wp_remote_retrieve_body($response);
-
-        if ($response_code == 200) {
-            $result = json_decode($response_body, true);
-
-            // Extract the data array from the response
-            $programs = isset($result['data']) ? $result['data'] : $result;
-
-            // Cache the successful response for 5 minutes
-            set_transient($cache_key, $programs, 300);
-
-            return $programs;
-        } else {
-            error_log('Failed to fetch loyalty programs. Response code: ' . $response_code);
             return false;
         }
     }

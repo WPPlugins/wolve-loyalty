@@ -52,24 +52,7 @@ class Wolve_Loyalty_My_Account {
 
     /* ─────────────────────────  MEMBER CARD  ───────────────────────── */
     $current_user = wp_get_current_user();
-
-    // Get user's first name from various sources (not email!)
-    $display_name = get_user_meta($current_user->ID, 'first_name', true);
-
-    // If not found, try WooCommerce billing first name
-    if (empty($display_name)) {
-        $display_name = get_user_meta($current_user->ID, 'billing_first_name', true);
-    }
-
-    // If still not found and display_name is not an email, use display_name
-    if (empty($display_name) && !filter_var($current_user->display_name, FILTER_VALIDATE_EMAIL)) {
-        $display_name = $current_user->display_name;
-    }
-
-    // Final fallback
-    if (empty($display_name)) {
-        $display_name = __( 'Member', 'wolve-loyalty' );
-    }
+    $display_name = $current_user->display_name ?: __( 'Member', 'wolve-loyalty' );
 
     $html .= '<div class="wolve-benefit-box member">';   // reuse shared box class
     $html .= '  <div class="icon-area member-wave"></div>'; // small wave emoji

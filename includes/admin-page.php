@@ -85,6 +85,10 @@ function wolve_loyalty_settings_page()
             class="nav-tab <?php echo esc_attr($tab === 'vipps' ? 'nav-tab-active' : ''); ?>">
             <?php esc_html_e('Vipps', 'wolve-loyalty'); ?>
         </a>
+        <a href="<?php echo esc_url(add_query_arg(['page' => 'wolve-loyalty', 'tab' => 'info-page'])); ?>"
+            class="nav-tab <?php echo esc_attr($tab === 'info-page' ? 'nav-tab-active' : ''); ?>">
+            <?php esc_html_e('Info Page', 'wolve-loyalty'); ?>
+        </a>
     </h2>
     <?php
         if ($tab === 'general') {
@@ -1045,6 +1049,278 @@ function wolve_loyalty_settings_page()
             </div>
         </div>
     </form>
+
+    <?php
+        } elseif ($tab === 'info-page') {
+            // Handle save for Info Page settings
+            if (isset($_POST['wolve_info_page_nonce']) && wp_verify_nonce($_POST['wolve_info_page_nonce'], 'save_wolve_info_page')) {
+                $updated = false;
+
+                // Save registration URL
+                if (isset($_POST['wolve_loyalty_registration_url'])) {
+                    update_option('wolve_loyalty_registration_url', esc_url_raw(wp_unslash($_POST['wolve_loyalty_registration_url'])));
+                    $updated = true;
+                }
+
+                // Save button text
+                if (isset($_POST['wolve_loyalty_info_button_text'])) {
+                    update_option('wolve_loyalty_info_button_text', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_info_button_text'])));
+                    $updated = true;
+                }
+
+                // Save CTA title text
+                if (isset($_POST['wolve_loyalty_info_cta_title'])) {
+                    update_option('wolve_loyalty_info_cta_title', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_info_cta_title'])));
+                    $updated = true;
+                }
+
+                // Save colors
+                $color_fields = [
+                    'wolve_info_title_color' => '#1a1a1a',      // Title text color
+                    'wolve_info_tier_bg' => '#1a1a1a',          // Tier card background
+                    'wolve_info_tier_text' => '#ffffff',        // Tier card text
+                    'wolve_info_table_bg' => '#ffffff',         // Table background
+                    'wolve_info_table_text' => '#1a1a1a',       // Table text
+                    'wolve_info_checkmark' => '#1a1a1a',        // Checkmark color
+                    'wolve_info_cta_bg' => '#1a1a1a',           // CTA button background
+                    'wolve_info_cta_text' => '#ffffff',         // CTA button text
+                    'wolve_info_accent_color' => '#3de2c0',     // Mint accent color for highlights
+                ];
+
+                foreach ($color_fields as $option => $default) {
+                    if (isset($_POST[$option])) {
+                        update_option($option, sanitize_hex_color(wp_unslash($_POST[$option])));
+                        $updated = true;
+                    }
+                }
+
+                if ($updated) {
+                    add_settings_error('wolve_loyalty_info_page', 'settings_updated',
+                        __('Info Page settings saved successfully.', 'wolve-loyalty'), 'updated');
+                }
+            }
+
+            // Get current values
+            $registration_url = get_option('wolve_loyalty_registration_url', '');
+            $button_text = get_option('wolve_loyalty_info_button_text', 'Registrer deg nå');
+            $cta_title = get_option('wolve_loyalty_info_cta_title', 'Eksklusive tilbud kun for %s-medlemmer');
+            ?>
+
+    <form method="post">
+        <?php wp_nonce_field('save_wolve_info_page', 'wolve_info_page_nonce'); ?>
+
+        <div style="margin-top: 20px; position: relative; max-width: 825px;">
+            <div style="position: absolute; top: 0; right: 0;">
+                <?php submit_button(__('Save Changes', 'wolve-loyalty'), 'primary', 'submit', false); ?>
+            </div>
+
+            <h2 style="margin-top: 0; margin-right: 150px;"><?php esc_html_e('Info Page Settings', 'wolve-loyalty'); ?></h2>
+            <?php settings_errors('wolve_loyalty_info_page'); ?>
+
+            <table class="form-table" style="margin-top: 20px;">
+                <tbody>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_registration_url"><?php esc_html_e('Registration URL', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="url"
+                                   id="wolve_loyalty_registration_url"
+                                   name="wolve_loyalty_registration_url"
+                                   value="<?php echo esc_attr($registration_url); ?>"
+                                   placeholder="https://example.com/register"
+                                   style="width: 100%; max-width: 600px;">
+                            <p class="description">
+                                <?php esc_html_e('The URL where users will be redirected when clicking the button', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_info_button_text"><?php esc_html_e('Button Text', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text"
+                                   id="wolve_loyalty_info_button_text"
+                                   name="wolve_loyalty_info_button_text"
+                                   value="<?php echo esc_attr($button_text); ?>"
+                                   placeholder="<?php esc_attr_e('Registrer deg nå', 'wolve-loyalty'); ?>"
+                                   style="width: 100%; max-width: 600px;">
+                            <p class="description">
+                                <?php esc_html_e('Text displayed on the registration button', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_info_cta_title"><?php esc_html_e('CTA Title', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text"
+                                   id="wolve_loyalty_info_cta_title"
+                                   name="wolve_loyalty_info_cta_title"
+                                   value="<?php echo esc_attr($cta_title); ?>"
+                                   placeholder="<?php esc_attr_e('Eksklusive tilbud kun for %s-medlemmer', 'wolve-loyalty'); ?>"
+                                   style="width: 100%; max-width: 600px;">
+                            <p class="description">
+                                <?php esc_html_e('Title text above the button. Use %s where the program name should appear.', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3><?php esc_html_e('Color Customization', 'wolve-loyalty'); ?></h3>
+            <p class="description"><?php esc_html_e('Customize the colors used in the loyalty info page.', 'wolve-loyalty'); ?></p>
+
+            <table class="form-table">
+                <tbody>
+                    <tr>
+                        <th colspan="2">
+                            <h4 style="margin: 10px 0;"><?php esc_html_e('Title & Header', 'wolve-loyalty'); ?></h4>
+                        </th>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_info_title_color"><?php esc_html_e('Title Color', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text" class="wolve-color-field" id="wolve_info_title_color" name="wolve_info_title_color"
+                                   value="<?php echo esc_attr(get_option('wolve_info_title_color', '#1a1a1a')); ?>" />
+                            <p class="description"><?php esc_html_e('Color of the main title text', 'wolve-loyalty'); ?></p>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th colspan="2">
+                            <h4 style="margin: 10px 0;"><?php esc_html_e('Tier Cards', 'wolve-loyalty'); ?></h4>
+                        </th>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_info_tier_bg"><?php esc_html_e('Tier Card Background', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text" class="wolve-color-field" id="wolve_info_tier_bg" name="wolve_info_tier_bg"
+                                   value="<?php echo esc_attr(get_option('wolve_info_tier_bg', '#1a1a1a')); ?>" />
+                            <p class="description"><?php esc_html_e('Background color of tier cards (Basis, Pluss, Pro)', 'wolve-loyalty'); ?></p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_info_tier_text"><?php esc_html_e('Tier Card Text', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text" class="wolve-color-field" id="wolve_info_tier_text" name="wolve_info_tier_text"
+                                   value="<?php echo esc_attr(get_option('wolve_info_tier_text', '#ffffff')); ?>" />
+                            <p class="description"><?php esc_html_e('Text color in tier cards', 'wolve-loyalty'); ?></p>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th colspan="2">
+                            <h4 style="margin: 10px 0;"><?php esc_html_e('Benefits Table', 'wolve-loyalty'); ?></h4>
+                        </th>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_info_table_bg"><?php esc_html_e('Table Background', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text" class="wolve-color-field" id="wolve_info_table_bg" name="wolve_info_table_bg"
+                                   value="<?php echo esc_attr(get_option('wolve_info_table_bg', '#ffffff')); ?>" />
+                            <p class="description"><?php esc_html_e('Background color of the benefits table', 'wolve-loyalty'); ?></p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_info_table_text"><?php esc_html_e('Table Text', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text" class="wolve-color-field" id="wolve_info_table_text" name="wolve_info_table_text"
+                                   value="<?php echo esc_attr(get_option('wolve_info_table_text', '#1a1a1a')); ?>" />
+                            <p class="description"><?php esc_html_e('Text color in the benefits table', 'wolve-loyalty'); ?></p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_info_checkmark"><?php esc_html_e('Checkmark Color', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text" class="wolve-color-field" id="wolve_info_checkmark" name="wolve_info_checkmark"
+                                   value="<?php echo esc_attr(get_option('wolve_info_checkmark', '#1a1a1a')); ?>" />
+                            <p class="description"><?php esc_html_e('Color of checkmarks in the benefits table', 'wolve-loyalty'); ?></p>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th colspan="2">
+                            <h4 style="margin: 10px 0;"><?php esc_html_e('Call to Action Button', 'wolve-loyalty'); ?></h4>
+                        </th>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_info_cta_bg"><?php esc_html_e('Button Background', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text" class="wolve-color-field" id="wolve_info_cta_bg" name="wolve_info_cta_bg"
+                                   value="<?php echo esc_attr(get_option('wolve_info_cta_bg', '#1a1a1a')); ?>" />
+                            <p class="description"><?php esc_html_e('Background color of the "Registrer deg nå" button', 'wolve-loyalty'); ?></p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_info_cta_text"><?php esc_html_e('Button Text Color', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text" class="wolve-color-field" id="wolve_info_cta_text" name="wolve_info_cta_text"
+                                   value="<?php echo esc_attr(get_option('wolve_info_cta_text', '#ffffff')); ?>" />
+                            <p class="description"><?php esc_html_e('Text color of the CTA button', 'wolve-loyalty'); ?></p>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th colspan="2">
+                            <h4 style="margin: 10px 0;"><?php esc_html_e('Accent Colors', 'wolve-loyalty'); ?></h4>
+                        </th>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_info_accent_color"><?php esc_html_e('Highlight Color', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text" class="wolve-color-field" id="wolve_info_accent_color" name="wolve_info_accent_color"
+                                   value="<?php echo esc_attr(get_option('wolve_info_accent_color', '#3de2c0')); ?>" />
+                            <p class="description"><?php esc_html_e('Accent color for cashpoints rate, first purchase bonus, and other highlights', 'wolve-loyalty'); ?></p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div style="margin-top: 20px;">
+                <?php submit_button(__('Save Changes', 'wolve-loyalty'), 'primary', '', false); ?>
+            </div>
+
+            <div style="margin-top: 40px; padding: 20px; background: #f9f9f9; border: 1px solid #ddd; border-radius: 4px;">
+                <h3><?php esc_html_e('How to Use the Info Page', 'wolve-loyalty'); ?></h3>
+                <p><?php esc_html_e('Add this shortcode to any page or post to display the loyalty program info page:', 'wolve-loyalty'); ?></p>
+                <code style="display: block; padding: 10px; background: #fff; margin: 10px 0;">[wolve_loyalty_info]</code>
+
+                <h4><?php esc_html_e('Shortcode Options', 'wolve-loyalty'); ?></h4>
+                <ul>
+                    <li><code>show_description="false"</code> - <?php esc_html_e('Hide the program description', 'wolve-loyalty'); ?></li>
+                    <li><code>cache_hours="0"</code> - <?php esc_html_e('Disable caching (for development)', 'wolve-loyalty'); ?></li>
+                </ul>
+            </div>
+        </div>
+    </form>
+
+    <script type="text/javascript">
+    jQuery(document).ready(function($) {
+        // Initialize color pickers
+        $('.wolve-color-field').wpColorPicker();
+    });
+    </script>
 
     <?php
         }

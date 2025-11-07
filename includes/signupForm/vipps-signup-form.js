@@ -79,11 +79,10 @@ jQuery(document).ready(function($) {
         $('.vipps-loading-state').show();
         $('.vipps-success-state, .vipps-error-state').hide();
 
-        // Make AJAX request to WordPress with shorter timeout for polling fallback
+        // Make AJAX request to WordPress
         $.ajax({
             url: wolve_signup_ajax.ajax_url,
             type: 'POST',
-            timeout: 15000,  // 15 second initial timeout - if backend is slow, we'll poll
             data: {
                 action: 'wolve_vipps_signup',
                 nonce: wolve_signup_ajax.nonce,
@@ -164,11 +163,21 @@ jQuery(document).ready(function($) {
                         }, 1000);
                     }
                     
-                    // Log auto-login status but don't redirect
-                    if (response.data.auto_login) {
-                        console.log('Auto-login successful for new member');
+                    // If we have a login token (non-authenticated users), reload page with token to trigger login
+                    if (response.data.login_token) {
+                        setTimeout(function() {
+                            console.log('Reloading page with login token...');
+                            // Add login token to URL for auto-login after reload
+                            const separator = window.location.href.includes('?') ? '&' : '?';
+                            window.location.href = window.location.href + separator + 'vipps_login=' + response.data.login_token;
+                        }, 3000); // Wait for greeting (1s) + benefits text (1s) + reading time (1s) = 3s total
+                    } else if (isAuthenticated === '1') {
+                        // For authenticated users, just reload the page to show the success state
+                        setTimeout(function() {
+                            console.log('Reloading page for authenticated user...');
+                            window.location.reload();
+                        }, 3000);
                     }
-                    // No redirects - user stays on the current page after signup
                 } else {
                     // Show error with message
                     console.error('Vipps registration error:', response.data.message);
@@ -177,26 +186,10 @@ jQuery(document).ready(function($) {
                 }
             },
             error: function(xhr, status, error) {
-                console.error('Vipps AJAX error:', error, 'Status:', status);
-
-                // Check if it was a timeout
-                if (status === 'timeout' || (xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.timeout)) {
-                    console.log('Request timed out, starting polling...');
-
-                    // Change loading message to indicate we're waiting for Vipps approval
-                    $('.vipps-loading-text').text(
-                        (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.waiting_for_vipps)
-                        ? wolve_vipps_translations.waiting_for_vipps
-                        : 'Venter på godkjenning i Vipps-appen...'
-                    );
-
-                    // Start polling for status
-                    startVippsPolling(fullPhoneNumber);
-                } else {
-                    // Hide loading, show error for other failures
-                    $('.vipps-loading-state').hide();
-                    $('.vipps-error-state').show();
-                }
+                console.error('Vipps AJAX error:', error);
+                // Hide loading, show error
+                $('.vipps-loading-state').hide();
+                $('.vipps-error-state').show();
             }
         });
     }
@@ -288,7 +281,20 @@ jQuery(document).ready(function($) {
                     // Clear form
                     $form[0].reset();
 
-                    // No redirect - user stays on current page
+                    // Check if we have a login token for auto-login
+                    if (response.data.login_token) {
+                        // Auto-login by reloading page with token
+                        setTimeout(function() {
+                            console.log('Reloading page with login token...');
+                            const separator = window.location.href.includes('?') ? '&' : '?';
+                            window.location.href = window.location.href + separator + 'vipps_login=' + response.data.login_token;
+                        }, 1500);
+                    } else if (response.data.redirect_url) {
+                        // Handle regular redirect if specified
+                        setTimeout(function() {
+                            window.location.href = response.data.redirect_url;
+                        }, 1500);
+                    }
 
                     // Scroll to message
                     $('html, body').animate({
@@ -507,103 +513,4 @@ jQuery(document).ready(function($) {
         }
         $('#' + errorId).removeClass('show').text('');
     });
-
-    // Polling function for Vipps status
-    function startVippsPolling(phoneNumber) {
-        let pollCount = 0;
-        const maxPolls = 36; // 3 minutes (36 * 5 seconds)
-        const pollInterval = 5000; // 5 seconds
-
-        const pollingInterval = setInterval(function() {
-            pollCount++;
-
-            // Stop polling after 3 minutes
-            if (pollCount > maxPolls) {
-                clearInterval(pollingInterval);
-                console.log('Polling timed out after 3 minutes');
-                $('.vipps-loading-state').hide();
-                $('.vipps-error-state').show();
-                $('.vipps-error-text').text(
-                    (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.timeout_message)
-                    ? wolve_vipps_translations.timeout_message
-                    : 'Tidsavbrudd. Vennligst prøv igjen.'
-                );
-                return;
-            }
-
-            // Check status
-            $.ajax({
-                url: wolve_signup_ajax.ajax_url,
-                type: 'POST',
-                data: {
-                    action: 'wolve_vipps_check_status',
-                    nonce: wolve_signup_ajax.nonce,
-                    phone_number: phoneNumber
-                },
-                success: function(response) {
-                    if (response.success && response.data.status === 'complete') {
-                        // Stop polling - signup complete!
-                        clearInterval(pollingInterval);
-                        console.log('Vipps signup completed via polling');
-
-                        // Hide loading, show success
-                        $('.vipps-loading-state').hide();
-                        $('.vipps-success-state').show();
-
-                        // Show success message
-                        const msg = response.data.message || 'Registrering fullført!';
-                        $('.vipps-success-text').html(msg);
-
-                        // Handle greeting if we have first name
-                        if (response.data.first_name) {
-                            setTimeout(function() {
-                                $('.vipps-success-text').fadeOut(500, function() {
-                                    const hello = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.hello_greeting)
-                                        ? wolve_vipps_translations.hello_greeting
-                                        : 'Hei';
-                                    $('.vipps-greeting-text').text(hello + ' ' + response.data.first_name).fadeIn(500, function() {
-                                        // Show benefits text
-                                        setTimeout(function() {
-                                            $('.vipps-benefits-text').css('display', '').hide().fadeIn(500);
-                                        }, 1000);
-                                    });
-                                });
-                            }, 1000);
-                        } else {
-                            // Show generic welcome
-                            setTimeout(function() {
-                                $('.vipps-success-text').fadeOut(500, function() {
-                                    const welcome = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.welcome_greeting)
-                                        ? wolve_vipps_translations.welcome_greeting
-                                        : 'Velkommen!';
-                                    $('.vipps-greeting-text').text(welcome).fadeIn(500, function() {
-                                        setTimeout(function() {
-                                            $('.vipps-benefits-text').css('display', '').hide().fadeIn(500);
-                                        }, 1000);
-                                    });
-                                });
-                            }, 1000);
-                        }
-                    }
-                    // If status is still pending, continue polling
-                },
-                error: function(xhr, status, error) {
-                    console.error('Status check failed:', error);
-                    // Continue polling even on error
-                }
-            });
-        }, pollInterval);
-
-        // Update UI to show polling status
-        let dots = 0;
-        setInterval(function() {
-            dots = (dots + 1) % 4;
-            const dotString = '.'.repeat(dots);
-            $('.vipps-loading-text').text(
-                ((typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.waiting_for_vipps)
-                ? wolve_vipps_translations.waiting_for_vipps
-                : 'Venter på godkjenning i Vipps-appen') + dotString
-            );
-        }, 500);
-    }
 });

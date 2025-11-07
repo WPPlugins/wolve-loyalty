@@ -5,7 +5,7 @@
  * Author:            josephnimoson
  * Author URI:        https://wolve.ai
  * Tested up to:      6.8.3
- * Version:           1.3.7
+ * Version:           1.3.8
  * Text Domain:       wolve-loyalty
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -22,6 +22,7 @@ require_once plugin_dir_path(__FILE__) . 'includes/receipt/receipt.php';
 require_once plugin_dir_path(__FILE__) . 'includes/platform-api.php';
 require_once plugin_dir_path(__FILE__) . 'includes/benefits/benefits_display.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/my-account/my-account.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/Info-page/info-page.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/currency/currency-map.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/signupForm/signup-form.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/signupForm/vipps-signup-form.php';
