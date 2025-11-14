@@ -41,15 +41,21 @@ class Wolve_Vipps_Signup_Form {
                 'placeholder' => ''
             ],
             'address' => [
-                'label' => __('Gateadresse', 'wolve-loyalty'), 
-                'required' => false, 
-                'type' => 'text', 
+                'label' => __('Gateadresse', 'wolve-loyalty'),
+                'required' => false,
+                'type' => 'text',
                 'placeholder' => ''
             ],
+            'city' => [
+                'label' => __('By', 'wolve-loyalty'),
+                'required' => false,
+                'type' => 'text',
+                'placeholder' => 'Oslo, Bergen, Trondheim...'
+            ],
             'postal_code' => [
-                'label' => __('Postnummer', 'wolve-loyalty'), 
-                'required' => false, 
-                'type' => 'text', 
+                'label' => __('Postnummer', 'wolve-loyalty'),
+                'required' => false,
+                'type' => 'text',
                 'placeholder' => '0123'
             ],
             'country' => [
@@ -136,6 +142,7 @@ class Wolve_Vipps_Signup_Form {
                 'last_name' => get_user_meta($current_user->ID, 'last_name', true) ?: $current_user->last_name,
                 'phone_number' => get_user_meta($current_user->ID, 'billing_phone', true),
                 'address' => get_user_meta($current_user->ID, 'billing_address_1', true),
+                'city' => get_user_meta($current_user->ID, 'billing_city', true),
                 'postal_code' => get_user_meta($current_user->ID, 'billing_postcode', true),
                 'country' => get_user_meta($current_user->ID, 'billing_country', true)
             ];

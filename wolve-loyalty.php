@@ -5,7 +5,7 @@
  * Author:            josephnimoson
  * Author URI:        https://wolve.ai
  * Tested up to:      6.8.3
- * Version:           1.3.8
+ * Version:           1.3.9
  * Text Domain:       wolve-loyalty
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -27,6 +27,14 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/currency/currency-map.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/signupForm/signup-form.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/signupForm/vipps-signup-form.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/product-points/product-points-display.php';
+
+// Conditionally load the My Account endpoint if enabled and WooCommerce is active
+add_action( 'plugins_loaded', function() {
+    $endpoint_enabled = get_option( 'wolve_loyalty_enable_myaccount_endpoint', 0 );
+    if ( $endpoint_enabled && class_exists( 'WooCommerce' ) ) {
+        require_once plugin_dir_path( __FILE__ ) . 'includes/my-account/my-account-endpoint.php';
+    }
+} );
 
 // -----------------------------------------------------------------------------
 // Debug helper: Log cart fees as soon as the WooCommerce order object is created

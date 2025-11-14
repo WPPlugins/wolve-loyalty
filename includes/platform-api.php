@@ -60,6 +60,9 @@ class Wolve_Loyalty_PlatformAPI
         if (!empty($member_data['address'])) {
             $data["address"] = $member_data['address'];
         }
+        if (!empty($member_data['city'])) {
+            $data["region"] = $member_data['city'];  // Map city to region for API
+        }
         if (!empty($member_data['postal_code'])) {
             $data["postalCode"] = $member_data['postal_code'];
         }

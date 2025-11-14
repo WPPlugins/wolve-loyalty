@@ -9,6 +9,7 @@ class Wolve_Loyalty_Signup_Form {
         'first_name' => ['label' => 'First Name', 'required' => false, 'type' => 'text', 'placeholder' => ''],
         'last_name' => ['label' => 'Last Name', 'required' => false, 'type' => 'text', 'placeholder' => ''],
         'address' => ['label' => 'Street Address', 'required' => false, 'type' => 'text', 'placeholder' => ''],
+        'city' => ['label' => 'City', 'required' => false, 'type' => 'text', 'placeholder' => 'Oslo, Bergen, Trondheim...'],
         'postal_code' => ['label' => 'Postal Code', 'required' => false, 'type' => 'text', 'placeholder' => '0123'],
         'country' => ['label' => 'Country', 'required' => false, 'type' => 'select', 'placeholder' => 'Select Country']
     ];
@@ -58,6 +59,7 @@ class Wolve_Loyalty_Signup_Form {
                 'last_name' => get_user_meta($current_user->ID, 'last_name', true) ?: $current_user->last_name,
                 'phone_number' => get_user_meta($current_user->ID, 'billing_phone', true),
                 'address' => get_user_meta($current_user->ID, 'billing_address_1', true),
+                'city' => get_user_meta($current_user->ID, 'billing_city', true),
                 'postal_code' => get_user_meta($current_user->ID, 'billing_postcode', true),
                 'country' => get_user_meta($current_user->ID, 'billing_country', true)
             ];
@@ -235,6 +237,9 @@ class Wolve_Loyalty_Signup_Form {
                     case 'address':
                         $member_data['address'] = $value;
                         break;
+                    case 'city':
+                        $member_data['city'] = $value;
+                        break;
                     case 'postal_code':
                         $member_data['postal_code'] = $value;
                         break;
@@ -365,6 +370,9 @@ class Wolve_Loyalty_Signup_Form {
                         }
                         if (!empty($member_data['address'])) {
                             update_user_meta($user_id, 'billing_address_1', $member_data['address']);
+                        }
+                        if (!empty($member_data['city'])) {
+                            update_user_meta($user_id, 'billing_city', $member_data['city']);
                         }
                         if (!empty($member_data['postal_code'])) {
                             update_user_meta($user_id, 'billing_postcode', $member_data['postal_code']);

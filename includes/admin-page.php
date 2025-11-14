@@ -194,7 +194,7 @@ function wolve_loyalty_settings_page()
         
         <div style="margin: 15px 0;">
             <strong><?php esc_html_e('Full Contact Form:', 'wolve-loyalty'); ?></strong>
-            <code style="display: block; padding: 10px; background: #fff; margin: 5px 0;">[wolve_loyalty_signup show_fields="phone_number,email,first_name,last_name,address,postal_code,country" required_fields="phone_number,email"]</code>
+            <code style="display: block; padding: 10px; background: #fff; margin: 5px 0;">[wolve_loyalty_signup show_fields="phone_number,email,first_name,last_name,address,city,postal_code,country" required_fields="phone_number,email"]</code>
         </div>
         
         <div style="margin: 15px 0;">
@@ -256,7 +256,7 @@ function wolve_loyalty_settings_page()
         </table>
         
         <h3><?php esc_html_e('Available Fields', 'wolve-loyalty'); ?></h3>
-        <p><code>phone_number</code> (always required), <code>email</code>, <code>first_name</code>, <code>last_name</code>, <code>address</code>, <code>postal_code</code>, <code>country</code>, <code>accepts_sms</code>, <code>accepts_email</code></p>
+        <p><code>phone_number</code> (always required), <code>email</code>, <code>first_name</code>, <code>last_name</code>, <code>address</code>, <code>city</code>, <code>postal_code</code>, <code>country</code>, <code>accepts_sms</code>, <code>accepts_email</code></p>
     </div>
     
     <?php
@@ -266,29 +266,49 @@ function wolve_loyalty_settings_page()
     // Handle combined save for welcome message and colors
     if (isset($_POST['wolve_mypage_nonce']) && wp_verify_nonce($_POST['wolve_mypage_nonce'], 'save_wolve_mypage')) {
         $success_messages = [];
-        
+
         // Save welcome message
         if (isset($_POST['wolve_loyalty_welcome_message'])) {
             update_option('wolve_loyalty_welcome_message', sanitize_textarea_field(wp_unslash($_POST['wolve_loyalty_welcome_message'])));
             $success_messages[] = __('Welcome message updated', 'wolve-loyalty');
         }
-        
+
         // Save login prompt message
         if (isset($_POST['wolve_loyalty_login_prompt'])) {
             update_option('wolve_loyalty_login_prompt', sanitize_textarea_field(wp_unslash($_POST['wolve_loyalty_login_prompt'])));
             $success_messages[] = __('Login prompt message updated', 'wolve-loyalty');
         }
-        
+
         // Save custom login URL
         if (isset($_POST['wolve_loyalty_login_url'])) {
             update_option('wolve_loyalty_login_url', esc_url_raw(wp_unslash($_POST['wolve_loyalty_login_url'])));
             $success_messages[] = __('Login URL updated', 'wolve-loyalty');
         }
-        
+
         // Save greeting format
         if (isset($_POST['wolve_loyalty_greeting_format'])) {
             update_option('wolve_loyalty_greeting_format', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_greeting_format'])));
             $success_messages[] = __('Greeting format updated', 'wolve-loyalty');
+        }
+
+        // Save My Account endpoint enable/disable
+        $endpoint_enabled = isset($_POST['wolve_loyalty_enable_myaccount_endpoint']) ? 1 : 0;
+        $previous_value = get_option('wolve_loyalty_enable_myaccount_endpoint', 0);
+        update_option('wolve_loyalty_enable_myaccount_endpoint', $endpoint_enabled);
+
+        // If the endpoint setting changed, flush rewrite rules
+        if ($endpoint_enabled !== (int)$previous_value) {
+            if ($endpoint_enabled) {
+                // Endpoint was enabled - register and flush
+                if (function_exists('wolve_loyalty_endpoint_flush_rules')) {
+                    wolve_loyalty_endpoint_flush_rules();
+                }
+                $success_messages[] = __('My Account endpoint enabled', 'wolve-loyalty');
+            } else {
+                // Endpoint was disabled - flush to remove rules
+                flush_rewrite_rules();
+                $success_messages[] = __('My Account endpoint disabled', 'wolve-loyalty');
+            }
         }
         
         // Save colors
@@ -410,9 +430,9 @@ function wolve_loyalty_settings_page()
                             <label for="wolve_loyalty_login_url"><?php esc_html_e('Login Page URL', 'wolve-loyalty'); ?></label>
                         </th>
                         <td>
-                            <input type="text" 
-                                   id="wolve_loyalty_login_url" 
-                                   name="wolve_loyalty_login_url" 
+                            <input type="text"
+                                   id="wolve_loyalty_login_url"
+                                   name="wolve_loyalty_login_url"
                                    value="<?php echo esc_attr($login_url); ?>"
                                    placeholder="<?php echo esc_attr(wp_login_url()); ?>"
                                    style="width: 100%; max-width: 600px;">
@@ -421,9 +441,30 @@ function wolve_loyalty_settings_page()
                             </p>
                         </td>
                     </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_enable_myaccount_endpoint"><?php esc_html_e('WooCommerce My Account Tab', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="checkbox"
+                                   id="wolve_loyalty_enable_myaccount_endpoint"
+                                   name="wolve_loyalty_enable_myaccount_endpoint"
+                                   value="1"
+                                   <?php checked(1, get_option('wolve_loyalty_enable_myaccount_endpoint', 0)); ?> />
+                            <label for="wolve_loyalty_enable_myaccount_endpoint">
+                                <?php esc_html_e('Add a "Lojalitetsprogram" tab to the WooCommerce My Account menu', 'wolve-loyalty'); ?>
+                            </label>
+                            <p class="description">
+                                <?php esc_html_e('When enabled, customers will see a native "Lojalitetsprogram" tab in their My Account sidebar (next to Dashboard, Orders, etc.) that displays their loyalty profile. If disabled, you can use the [wolve_loyalty_profile] shortcode to display the profile on any page.', 'wolve-loyalty'); ?>
+                                <br>
+                                <strong><?php esc_html_e('Note:', 'wolve-loyalty'); ?></strong>
+                                <?php esc_html_e('After enabling or disabling this option, go to Settings → Permalinks and click "Save Changes" to refresh rewrite rules.', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
                 </tbody>
             </table>
-            
+
             <hr style="margin: 30px 0;">
             
             <h2><?php esc_html_e('Color Settings', 'wolve-loyalty'); ?></h2>
@@ -1495,6 +1536,7 @@ function wolve_loyalty_signup_defaults_callback()
         'first_name' => 'First Name',
         'last_name' => 'Last Name',
         'address' => 'Street Address',
+        'city' => 'City',
         'postal_code' => 'Postal Code',
         'country' => 'Country'
     ];
