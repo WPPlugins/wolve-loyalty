@@ -2,10 +2,10 @@
 /**
  * Plugin Name:       Wolve Loyalty
  * Description:       Automate rewards, boost repeat purchases and grow revenue. Online and in-store.
- * Author:            josephnimoson
+ * Author:            Wolve AI
  * Author URI:        https://wolve.ai
- * Tested up to:      6.8.3
- * Version:           1.3.9
+ * Tested up to:      6.9.0
+ * Version:           1.4.0
  * Text Domain:       wolve-loyalty
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html

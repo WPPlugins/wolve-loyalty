@@ -66,4 +66,19 @@ jQuery(document).ready(function ($) {
       true
     );
   });
+
+  // Simple ARIA attributes for accessibility (no animation)
+  $(".wolve-tier-progress-bar").each(function() {
+    const $bar = $(this);
+    const $fill = $bar.find(".wolve-tier-progress-fill");
+    const progress = parseFloat($fill.attr("data-progress")) || 0;
+
+    $bar.attr({
+      "role": "progressbar",
+      "aria-valuenow": Math.round(progress),
+      "aria-valuemin": "0",
+      "aria-valuemax": "100",
+      "aria-label": "Tier progression"
+    });
+  });
 });

@@ -638,28 +638,27 @@ class Wolve_Vipps_Signup_Form {
                 error_log('Wolve Loyalty: New Vipps registration completed - Phone: ' . $phone_number . ', WP User ID: ' . $user_id);
             
             wp_send_json_success($response);
-        } else {
-            // Get the configured Vipps login URL, or use default WordPress login URL
-            $vipps_login_url = get_option('wolve_loyalty_vipps_login_url', '');
-            if (empty($vipps_login_url)) {
-                $vipps_login_url = wp_login_url();
+            } else {
+                // Get the configured Vipps login URL, or use default WordPress login URL
+                $vipps_login_url = get_option('wolve_loyalty_vipps_login_url', '');
+                if (empty($vipps_login_url)) {
+                    $vipps_login_url = wp_login_url();
+                }
+
+                // translators: %s is the login URL
+                $message = sprintf(
+                    __('Du er allerede medlem! Trykk <a href="%s" target="_blank" rel="noopener noreferrer">HER</a> for å logge inn.', 'wolve-loyalty'),
+                    esc_url($vipps_login_url)
+                );
+
+                // allow safe tags (keeps href/target/rel)
+                $message = wp_kses($message, ['a' => ['href' => true, 'target' => true, 'rel' => true]]);
+
+                wp_send_json_success([
+                    'status'  => 'existing_member',
+                    'message' => $message,
+                ]);
             }
-
-            // translators: %s is the login URL
-            $message = sprintf(
-                __('Du er allerede medlem! Trykk <a href="%s" target="_blank" rel="noopener noreferrer">HER</a> for å logge inn.', 'wolve-loyalty'),
-                esc_url($vipps_login_url)
-            );
-
-            // allow safe tags (keeps href/target/rel)
-            $message = wp_kses($message, ['a' => ['href' => true, 'target' => true, 'rel' => true]]);
-
-            wp_send_json_success([
-                'status'  => 'existing_member',
-                'message' => $message,
-            ]);
-        }
-            
         } else {
             // API error (400 or other)
             error_log('Wolve Loyalty: Failed to process Vipps registration - ' . $phone_number);

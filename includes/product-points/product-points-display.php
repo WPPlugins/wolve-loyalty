@@ -61,7 +61,16 @@ function wolve_loyalty_product_points_shortcode($atts = [])
 
     // Get loyalty programs from API
     $wolve_loyalty_api = new Wolve_Loyalty_PlatformAPI();
-    $loyalty_programs = $wolve_loyalty_api->get_loyalty_programs();
+    $loyalty_programs_response = $wolve_loyalty_api->get_loyalty_programs();
+
+    // Handle the data wrapper from API response
+    $loyalty_programs = [];
+    if (isset($loyalty_programs_response['data']) && is_array($loyalty_programs_response['data'])) {
+        $loyalty_programs = $loyalty_programs_response['data'];
+    } elseif (is_array($loyalty_programs_response)) {
+        // Fallback for backward compatibility if API changes
+        $loyalty_programs = $loyalty_programs_response;
+    }
 
     if (!$loyalty_programs || !is_array($loyalty_programs)) {
         return '';
@@ -72,11 +81,20 @@ function wolve_loyalty_product_points_shortcode($atts = [])
     $active_program_name = '';
 
     foreach ($loyalty_programs as $program) {
-        // Check for cashPoints with capital P (as shown in actual API response)
+        // For tiered programs, get the cashpoints from the first tier (base tier)
+        if (isset($program['type']) && $program['type'] === 'tiered' && isset($program['tiers']) && is_array($program['tiers'])) {
+            if (isset($program['tiers'][0]['cashpoints'])) {
+                $cashback_percentage = floatval($program['tiers'][0]['cashpoints']);
+                $active_program_name = $program['title'] ?? '';
+                // Continue checking for non-tiered programs with potentially higher rates
+            }
+        }
+
+        // Check for direct cashPoints programs (these typically have priority)
         if (isset($program['cashPoints'])) {
             $cashback_percentage = floatval($program['cashPoints']);
             $active_program_name = $program['title'] ?? '';
-            break;
+            break; // Direct cashPoints programs take priority
         }
         // Also check for cashpoints with lowercase p for backward compatibility
         elseif (isset($program['cashpoints'])) {
@@ -251,7 +269,16 @@ function wolve_loyalty_ajax_get_product_points()
 
     // Get loyalty programs
     $wolve_loyalty_api = new Wolve_Loyalty_PlatformAPI();
-    $loyalty_programs = $wolve_loyalty_api->get_loyalty_programs();
+    $loyalty_programs_response = $wolve_loyalty_api->get_loyalty_programs();
+
+    // Handle the data wrapper from API response
+    $loyalty_programs = [];
+    if (isset($loyalty_programs_response['data']) && is_array($loyalty_programs_response['data'])) {
+        $loyalty_programs = $loyalty_programs_response['data'];
+    } elseif (is_array($loyalty_programs_response)) {
+        // Fallback for backward compatibility if API changes
+        $loyalty_programs = $loyalty_programs_response;
+    }
 
     if (!$loyalty_programs) {
         wp_send_json_error(['message' => 'Could not fetch loyalty programs']);
@@ -260,6 +287,15 @@ function wolve_loyalty_ajax_get_product_points()
     // Find cashback percentage
     $cashback_percentage = 0;
     foreach ($loyalty_programs as $program) {
+        // For tiered programs, get the cashpoints from the first tier (base tier)
+        if (isset($program['type']) && $program['type'] === 'tiered' && isset($program['tiers']) && is_array($program['tiers'])) {
+            if (isset($program['tiers'][0]['cashpoints'])) {
+                $cashback_percentage = floatval($program['tiers'][0]['cashpoints']);
+                // Continue checking for non-tiered programs
+            }
+        }
+
+        // Check for direct cashPoints programs (these typically have priority)
         if (isset($program['cashPoints'])) {
             $cashback_percentage = floatval($program['cashPoints']);
             break;

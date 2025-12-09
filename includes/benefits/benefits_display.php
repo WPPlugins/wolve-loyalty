@@ -8,6 +8,25 @@ add_action('init', function () {
     require_once plugin_dir_path(__FILE__) . '../platform-api.php';
 });
 
+// Helper function to create lighter color for gradient
+function wolve_adjust_hex_brightness($hex, $percent = 30) {
+    // Remove # if present
+    $hex = ltrim($hex, '#');
+
+    // Convert to RGB
+    $r = hexdec(substr($hex, 0, 2));
+    $g = hexdec(substr($hex, 2, 2));
+    $b = hexdec(substr($hex, 4, 2));
+
+    // Make brighter
+    $r = min(255, $r + (255 - $r) * $percent / 100);
+    $g = min(255, $g + (255 - $g) * $percent / 100);
+    $b = min(255, $b + (255 - $b) * $percent / 100);
+
+    // Convert back to hex
+    return '#' . sprintf('%02x%02x%02x', $r, $g, $b);
+}
+
 function wolve_loyalty_display_benefits()
 {
 
@@ -87,19 +106,85 @@ function wolve_loyalty_display_benefits()
     </label>
     <?php endforeach; ?>
 
-    <?php // ---------------- Tier information ----------------
+    <?php // ---------------- Tier information with progress bar ----------------
     if ( ! empty( $wolve_loyalty_benefits['tier'] ) ) :
         $tier = $wolve_loyalty_benefits['tier'];
         $points_current = isset( $tier['points'] ) ? intval( $tier['points'] ) : 0;
         $points_to_next = isset( $tier['pointsUntilNextTier'] ) ? intval( $tier['pointsUntilNextTier'] ) : 0;
+        $points_total = $points_current + $points_to_next;
+        $progress_percentage = $points_total > 0 ? ($points_current / $points_total) * 100 : 0;
+
+        // Ensure minimum visible width if there's any progress
+        if ($progress_percentage > 0 && $progress_percentage < 2) {
+            $progress_percentage = 2; // Minimum 2% for visibility
+        }
+
+        // Get admin settings for progress bar
+        $progress_enabled = get_option('wolve_loyalty_tier_progress_enabled', 'yes');
+        $progress_color = get_option('wolve_loyalty_tier_progress_color', '#3de2c0');
+        $progress_bg_color = get_option('wolve_loyalty_tier_progress_bg_color', '#e0e0e0');
+        $progress_style = get_option('wolve_loyalty_tier_progress_style', 'default');
+
+        // Get tier text customization settings
+        $points_label = get_option('wolve_loyalty_tier_points_label', '');
+        if (empty($points_label)) {
+            $points_label = __('Points', 'wolve-loyalty');
+        }
+
+        $points_format = get_option('wolve_loyalty_tier_points_format', '{current} / {total}');
+        if (empty($points_format)) {
+            $points_format = '{current} / {total}';
+        }
+        // Replace placeholders with actual values
+        $formatted_points = str_replace(
+            array('{current}', '{total}'),
+            array($points_current, $points_total),
+            $points_format
+        );
+
+        $next_tier_label = get_option('wolve_loyalty_tier_next_label', '');
+        if (empty($next_tier_label)) {
+            $next_tier_label = __('Next tier', 'wolve-loyalty');
+        }
+
+        $points_remaining_format = get_option('wolve_loyalty_tier_points_remaining', '{points_remaining} points left');
+        if (empty($points_remaining_format)) {
+            $points_remaining_format = '{points_remaining} points left';
+        }
+        // Replace placeholder with actual points remaining
+        $formatted_points_remaining = str_replace('{points_remaining}', number_format($points_to_next), $points_remaining_format);
         ?>
     <label class="wolve-loyalty-benefit-item wolve-loyalty-tier-item" style="cursor:default;">
         <div class="wolve-loyalty-benefit-details">
             <span class="wolve-loyalty-benefit-title"><?php echo esc_html( $tier['title'] ); ?></span>
             <span class="notranslate"
-                translate="no"><?php printf( 'Progress: %d / %d', $points_current, ( $points_current + $points_to_next ) ); ?></span>
+                translate="no"><?php echo esc_html( $points_label ) . ': ' . esc_html( $formatted_points ); ?></span>
             <small
-                class="wolve-loyalty-tier-next"><?php printf( 'Next tier: %s', esc_html( $tier['currentTierName'] ) ); ?></small>
+                class="wolve-loyalty-tier-next"><?php echo esc_html( $next_tier_label ) . ': ' . esc_html( $tier['currentTierName'] ); ?></small>
+            <?php if ($points_to_next > 0): ?>
+            <small
+                class="wolve-loyalty-tier-remaining" style="color: #777;"><?php echo esc_html( $formatted_points_remaining ); ?></small>
+            <?php endif; ?>
+
+            <?php if ($progress_enabled === 'yes' && $points_to_next > 0): ?>
+            <div class="wolve-tier-progress-container <?php echo esc_attr($progress_style); ?>">
+                <div class="wolve-tier-progress-bar"
+                     style="background-color: <?php echo esc_attr($progress_bg_color); ?>; position: relative;">
+                    <div class="wolve-tier-progress-fill"
+                         data-progress="<?php echo esc_attr($progress_percentage); ?>"
+                         style="width: <?php echo esc_attr($progress_percentage); ?>%;
+                                <?php if ($progress_style === 'gradient'): ?>
+                                    background: linear-gradient(90deg, <?php echo esc_attr($progress_color); ?> 0%, <?php echo esc_attr(wolve_adjust_hex_brightness($progress_color, 30)); ?> 100%);
+                                <?php else: ?>
+                                    background-color: <?php echo esc_attr($progress_color); ?>;
+                                <?php endif; ?>
+                                height: 100%;
+                                display: block;
+                                position: relative;">
+                    </div>
+                </div>
+            </div>
+            <?php endif; ?>
         </div>
     </label>
     <?php endif; ?>
@@ -132,12 +217,24 @@ function wolve_loyalty_add_benefits_to_checkout()
         'div' => array(
             'class' => array(),
             'id' => array(),
+            'style' => array(),
+            'data-progress' => array(),
+            'role' => array(),
+            'aria-valuenow' => array(),
+            'aria-valuemin' => array(),
+            'aria-valuemax' => array(),
+            'aria-label' => array(),
         ),
         'label' => array(
             'for' => array(),
             'class' => array(),
         ),
         'span' => array(
+            'class' => array(),
+            'style' => array(),
+            'translate' => array(),
+        ),
+        'small' => array(
             'class' => array(),
         ),
         'h3' => array(),
