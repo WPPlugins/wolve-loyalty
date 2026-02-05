@@ -347,6 +347,7 @@ class Wolve_Loyalty_Signup_Form {
 
                         if (!empty($member_data['first_name'])) {
                             $user_update['first_name'] = $member_data['first_name'];
+                            $user_update['nickname'] = $member_data['first_name'];
                         }
                         if (!empty($member_data['last_name'])) {
                             $user_update['last_name'] = $member_data['last_name'];

@@ -285,6 +285,30 @@ function wolve_loyalty_settings_page()
             $success_messages[] = __('Login URL updated', 'wolve-loyalty');
         }
 
+        // Save coupons title
+        if (isset($_POST['wolve_loyalty_coupons_title'])) {
+            update_option('wolve_loyalty_coupons_title', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_coupons_title'])));
+            $success_messages[] = __('Coupons title updated', 'wolve-loyalty');
+        }
+
+        // Save coupon accent color
+        if (isset($_POST['wolve_loyalty_coupon_accent_color'])) {
+            update_option('wolve_loyalty_coupon_accent_color', sanitize_hex_color(wp_unslash($_POST['wolve_loyalty_coupon_accent_color'])));
+            $success_messages[] = __('Coupon accent color updated', 'wolve-loyalty');
+        }
+
+        // Save opt-out label
+        if (isset($_POST['wolve_loyalty_optout_label'])) {
+            update_option('wolve_loyalty_optout_label', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_optout_label'])));
+            $success_messages[] = __('Opt-out label updated', 'wolve-loyalty');
+        }
+
+        // Save checkout prompt
+        if (isset($_POST['wolve_loyalty_checkout_prompt'])) {
+            update_option('wolve_loyalty_checkout_prompt', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_checkout_prompt'])));
+            $success_messages[] = __('Checkout prompt updated', 'wolve-loyalty');
+        }
+
         // Save greeting format
         if (isset($_POST['wolve_loyalty_greeting_format'])) {
             update_option('wolve_loyalty_greeting_format', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_greeting_format'])));
@@ -443,6 +467,87 @@ function wolve_loyalty_settings_page()
                     </tr>
                     <tr>
                         <th scope="row">
+                            <label for="wolve_loyalty_coupons_title"><?php esc_html_e('Coupons Section Title', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text"
+                                   id="wolve_loyalty_coupons_title"
+                                   name="wolve_loyalty_coupons_title"
+                                   value="<?php echo esc_attr(get_option('wolve_loyalty_coupons_title', '')); ?>"
+                                   placeholder="<?php esc_attr_e('Your Coupons', 'wolve-loyalty'); ?>"
+                                   style="width: 100%; max-width: 400px;">
+                            <p class="description">
+                                <?php esc_html_e('The title shown above the coupons dropdown on the My Account page. The coupon count will be added automatically, e.g. "Your Coupons (3)".', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_coupon_accent_color"><?php esc_html_e('Coupon Accent Color', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <input type="color"
+                                       id="wolve_loyalty_coupon_accent_color"
+                                       name="wolve_loyalty_coupon_accent_color"
+                                       value="<?php echo esc_attr(get_option('wolve_loyalty_coupon_accent_color', '#3de2c0')); ?>"
+                                       style="width: 50px; height: 35px; padding: 0; border: 1px solid #ccc; cursor: pointer;">
+                                <input type="text"
+                                       id="wolve_loyalty_coupon_accent_color_text"
+                                       value="<?php echo esc_attr(get_option('wolve_loyalty_coupon_accent_color', '#3de2c0')); ?>"
+                                       style="width: 100px;"
+                                       readonly>
+                            </div>
+                            <p class="description">
+                                <?php esc_html_e('Color used for coupon discount badges (e.g. "10%", "50kr"). Choose a color that fits your site design.', 'wolve-loyalty'); ?>
+                            </p>
+                            <script>
+                            (function() {
+                                var colorInput = document.getElementById('wolve_loyalty_coupon_accent_color');
+                                var textInput = document.getElementById('wolve_loyalty_coupon_accent_color_text');
+                                if (colorInput && textInput) {
+                                    colorInput.addEventListener('input', function() {
+                                        textInput.value = this.value;
+                                    });
+                                }
+                            })();
+                            </script>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_optout_label"><?php esc_html_e('Opt-out Menu Label', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text"
+                                   id="wolve_loyalty_optout_label"
+                                   name="wolve_loyalty_optout_label"
+                                   value="<?php echo esc_attr(get_option('wolve_loyalty_optout_label', '')); ?>"
+                                   placeholder="<?php esc_attr_e('Avmelding', 'wolve-loyalty'); ?>"
+                                   style="width: 100%; max-width: 300px;">
+                            <p class="description">
+                                <?php esc_html_e('The label for the opt-out link in the member card menu. This links to the Wolve consents page where members can manage their preferences.', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_checkout_prompt"><?php esc_html_e('Checkout Prompt', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text"
+                                   id="wolve_loyalty_checkout_prompt"
+                                   name="wolve_loyalty_checkout_prompt"
+                                   value="<?php echo esc_attr(get_option('wolve_loyalty_checkout_prompt', '')); ?>"
+                                   placeholder="<?php esc_attr_e('Gå til kassen for å bruke dine fordeler', 'wolve-loyalty'); ?>"
+                                   style="width: 100%; max-width: 400px;">
+                            <p class="description">
+                                <?php esc_html_e('Message shown at the bottom of the member card prompting users to go to checkout to use their benefits.', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
                             <label for="wolve_loyalty_enable_myaccount_endpoint"><?php esc_html_e('WooCommerce My Account Tab', 'wolve-loyalty'); ?></label>
                         </th>
                         <td>
@@ -579,6 +684,36 @@ function wolve_loyalty_settings_page()
         update_option('wolve_loyalty_tier_progress_style', $progress_style);
         $updated = true;
 
+        // Save tile color settings
+        $tile_bg_color = isset($_POST['wolve_loyalty_tile_bg_color']) && !empty($_POST['wolve_loyalty_tile_bg_color'])
+            ? sanitize_hex_color(wp_unslash($_POST['wolve_loyalty_tile_bg_color']))
+            : get_option('wolve_loyalty_tile_bg_color', '#ffffff');
+        update_option('wolve_loyalty_tile_bg_color', $tile_bg_color);
+
+        $tile_selected_bg_color = isset($_POST['wolve_loyalty_tile_selected_bg_color']) && !empty($_POST['wolve_loyalty_tile_selected_bg_color'])
+            ? sanitize_hex_color(wp_unslash($_POST['wolve_loyalty_tile_selected_bg_color']))
+            : get_option('wolve_loyalty_tile_selected_bg_color', '#f0fbfa');
+        update_option('wolve_loyalty_tile_selected_bg_color', $tile_selected_bg_color);
+
+        $tile_accent_color = isset($_POST['wolve_loyalty_tile_accent_color']) && !empty($_POST['wolve_loyalty_tile_accent_color'])
+            ? sanitize_hex_color(wp_unslash($_POST['wolve_loyalty_tile_accent_color']))
+            : get_option('wolve_loyalty_tile_accent_color', '#5bcfde');
+        update_option('wolve_loyalty_tile_accent_color', $tile_accent_color);
+
+        $tile_text_color = isset($_POST['wolve_loyalty_tile_text_color']) && !empty($_POST['wolve_loyalty_tile_text_color'])
+            ? sanitize_hex_color(wp_unslash($_POST['wolve_loyalty_tile_text_color']))
+            : get_option('wolve_loyalty_tile_text_color', '#2d3748');
+        update_option('wolve_loyalty_tile_text_color', $tile_text_color);
+
+        $tile_text_secondary_color = isset($_POST['wolve_loyalty_tile_text_secondary_color']) && !empty($_POST['wolve_loyalty_tile_text_secondary_color'])
+            ? sanitize_hex_color(wp_unslash($_POST['wolve_loyalty_tile_text_secondary_color']))
+            : get_option('wolve_loyalty_tile_text_secondary_color', '#718096');
+        update_option('wolve_loyalty_tile_text_secondary_color', $tile_text_secondary_color);
+
+        $tile_border_color = isset($_POST['wolve_loyalty_tile_border_color']) && !empty($_POST['wolve_loyalty_tile_border_color'])
+            ? sanitize_hex_color(wp_unslash($_POST['wolve_loyalty_tile_border_color']))
+            : get_option('wolve_loyalty_tile_border_color', '#e2e8f0');
+        update_option('wolve_loyalty_tile_border_color', $tile_border_color);
 
         // Save tier text customization settings
         if (isset($_POST['wolve_loyalty_tier_points_label'])) {
@@ -828,27 +963,111 @@ function wolve_loyalty_settings_page()
                 </tbody>
             </table>
 
-            <!-- Tier Progress Bar Settings -->
-            <h3 style="margin-top: 30px;"><?php esc_html_e('Tier Progress Bar', 'wolve-loyalty'); ?></h3>
+            <!-- Tile Settings -->
+            <h3 style="margin-top: 30px;"><?php esc_html_e('Tile Settings', 'wolve-loyalty'); ?></h3>
+            <p style="color: #666; margin-bottom: 20px;">
+                <?php esc_html_e('Customize the colors and appearance of benefit tiles, tier card, and progress bar.', 'wolve-loyalty'); ?>
+            </p>
 
             <table class="form-table">
                 <tbody>
                     <tr>
                         <th scope="row">
-                            <label for="wolve_loyalty_tier_progress_enabled"><?php esc_html_e('Enable Progress Bar', 'wolve-loyalty'); ?></label>
+                            <?php esc_html_e('Background Colors', 'wolve-loyalty'); ?>
                         </th>
                         <td>
-                            <label>
-                                <input type="checkbox"
-                                       id="wolve_loyalty_tier_progress_enabled"
-                                       name="wolve_loyalty_tier_progress_enabled"
-                                       value="yes"
-                                       <?php checked(get_option('wolve_loyalty_tier_progress_enabled', 'yes'), 'yes'); ?>>
-                                <?php esc_html_e('Show progress bar in tier display', 'wolve-loyalty'); ?>
-                            </label>
-                            <p class="description">
-                                <?php esc_html_e('Display a visual progress bar showing advancement towards the next tier.', 'wolve-loyalty'); ?>
+                            <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+                                <div>
+                                    <label for="wolve_loyalty_tile_bg_color" style="display: block; margin-bottom: 5px;">
+                                        <?php esc_html_e('Background', 'wolve-loyalty'); ?>
+                                    </label>
+                                    <input type="color"
+                                           id="wolve_loyalty_tile_bg_color"
+                                           name="wolve_loyalty_tile_bg_color"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_tile_bg_color', '#ffffff')); ?>">
+                                    <input type="text"
+                                           id="wolve_loyalty_tile_bg_color_text"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_tile_bg_color', '#ffffff')); ?>"
+                                           style="width: 80px; margin-left: 5px;">
+                                </div>
+                                <div>
+                                    <label for="wolve_loyalty_tile_selected_bg_color" style="display: block; margin-bottom: 5px;">
+                                        <?php esc_html_e('Selected Background', 'wolve-loyalty'); ?>
+                                    </label>
+                                    <input type="color"
+                                           id="wolve_loyalty_tile_selected_bg_color"
+                                           name="wolve_loyalty_tile_selected_bg_color"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_tile_selected_bg_color', '#f0fbfa')); ?>">
+                                    <input type="text"
+                                           id="wolve_loyalty_tile_selected_bg_color_text"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_tile_selected_bg_color', '#f0fbfa')); ?>"
+                                           style="width: 80px; margin-left: 5px;">
+                                </div>
+                                <div>
+                                    <label for="wolve_loyalty_tile_accent_color" style="display: block; margin-bottom: 5px;">
+                                        <?php esc_html_e('Accent Color', 'wolve-loyalty'); ?>
+                                    </label>
+                                    <input type="color"
+                                           id="wolve_loyalty_tile_accent_color"
+                                           name="wolve_loyalty_tile_accent_color"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_tile_accent_color', '#5bcfde')); ?>">
+                                    <input type="text"
+                                           id="wolve_loyalty_tile_accent_color_text"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_tile_accent_color', '#5bcfde')); ?>"
+                                           style="width: 80px; margin-left: 5px;">
+                                </div>
+                                <div>
+                                    <label for="wolve_loyalty_tile_border_color" style="display: block; margin-bottom: 5px;">
+                                        <?php esc_html_e('Border Color', 'wolve-loyalty'); ?>
+                                    </label>
+                                    <input type="color"
+                                           id="wolve_loyalty_tile_border_color"
+                                           name="wolve_loyalty_tile_border_color"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_tile_border_color', '#e2e8f0')); ?>">
+                                    <input type="text"
+                                           id="wolve_loyalty_tile_border_color_text"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_tile_border_color', '#e2e8f0')); ?>"
+                                           style="width: 80px; margin-left: 5px;">
+                                </div>
+                            </div>
+                            <p class="description" style="margin-top: 10px;">
+                                <?php esc_html_e('Accent color is used for the checkmark and selected border. Border color is for unselected tiles.', 'wolve-loyalty'); ?>
                             </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <?php esc_html_e('Text Colors', 'wolve-loyalty'); ?>
+                        </th>
+                        <td>
+                            <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+                                <div>
+                                    <label for="wolve_loyalty_tile_text_color" style="display: block; margin-bottom: 5px;">
+                                        <?php esc_html_e('Title Text', 'wolve-loyalty'); ?>
+                                    </label>
+                                    <input type="color"
+                                           id="wolve_loyalty_tile_text_color"
+                                           name="wolve_loyalty_tile_text_color"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_tile_text_color', '#2d3748')); ?>">
+                                    <input type="text"
+                                           id="wolve_loyalty_tile_text_color_text"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_tile_text_color', '#2d3748')); ?>"
+                                           style="width: 80px; margin-left: 5px;">
+                                </div>
+                                <div>
+                                    <label for="wolve_loyalty_tile_text_secondary_color" style="display: block; margin-bottom: 5px;">
+                                        <?php esc_html_e('Subtitle Text', 'wolve-loyalty'); ?>
+                                    </label>
+                                    <input type="color"
+                                           id="wolve_loyalty_tile_text_secondary_color"
+                                           name="wolve_loyalty_tile_text_secondary_color"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_tile_text_secondary_color', '#718096')); ?>">
+                                    <input type="text"
+                                           id="wolve_loyalty_tile_text_secondary_color_text"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_tile_text_secondary_color', '#718096')); ?>"
+                                           style="width: 80px; margin-left: 5px;">
+                                </div>
+                            </div>
                         </td>
                     </tr>
                     <tr>
@@ -872,7 +1091,7 @@ function wolve_loyalty_settings_page()
                                 </div>
                                 <div>
                                     <label for="wolve_loyalty_tier_progress_bg_color" style="display: block; margin-bottom: 5px;">
-                                        <?php esc_html_e('Background Color', 'wolve-loyalty'); ?>
+                                        <?php esc_html_e('Track Color', 'wolve-loyalty'); ?>
                                     </label>
                                     <input type="color"
                                            id="wolve_loyalty_tier_progress_bg_color"
@@ -884,14 +1103,11 @@ function wolve_loyalty_settings_page()
                                            style="width: 80px; margin-left: 5px;">
                                 </div>
                             </div>
-                            <p class="description" style="margin-top: 10px;">
-                                <?php esc_html_e('Customize the colors of the tier progress bar.', 'wolve-loyalty'); ?>
-                            </p>
                         </td>
                     </tr>
                     <tr>
                         <th scope="row">
-                            <?php esc_html_e('Display Style', 'wolve-loyalty'); ?>
+                            <?php esc_html_e('Progress Bar Style', 'wolve-loyalty'); ?>
                         </th>
                         <td>
                             <?php $progress_style_option = get_option('wolve_loyalty_tier_progress_style', 'default'); ?>
@@ -906,9 +1122,6 @@ function wolve_loyalty_settings_page()
                                     <?php esc_html_e('Gradient', 'wolve-loyalty'); ?>
                                 </option>
                             </select>
-                            <p class="description">
-                                <?php esc_html_e('Choose the visual style for the progress bar.', 'wolve-loyalty'); ?>
-                            </p>
                         </td>
                     </tr>
                     <tr>
@@ -916,38 +1129,67 @@ function wolve_loyalty_settings_page()
                             <?php esc_html_e('Preview', 'wolve-loyalty'); ?>
                         </th>
                         <td>
-                            <div id="wolve-tier-progress-preview" style="max-width: 400px; padding: 15px; background: #f9f9f9; border-radius: 8px;">
-                                <div class="tier-info" style="margin-bottom: 10px;">
-                                    <strong>Silver Tier</strong><br>
-                                    <span id="preview-points-text">Points: 750 / 1000</span><br>
-                                    <small id="preview-next-tier-text" style="color: #777;">Next tier: Gold</small><br>
-                                    <small id="preview-points-remaining" style="color: #777;">250 points left</small>
+                            <div id="wolve-unified-preview" style="max-width: 400px;">
+                                <!-- Benefits Heading -->
+                                <h3 id="preview-benefits-heading" style="font-size: 1.2em; font-weight: bold; margin: 0 0 15px 0;"><?php echo esc_html($benefits_heading); ?></h3>
+                                <!-- Benefit Tiles -->
+                                <div id="tile-preview-item-selected" style="display: flex; align-items: center; padding: 15px 20px; background-color: #f0fbfa; border-radius: 8px; margin-bottom: 10px; border: 2px solid #5bcfde;">
+                                    <div id="tile-preview-checkbox-selected" style="width: 22px; height: 22px; border: 2px solid #5bcfde; border-radius: 50%; margin-right: 15px; background-color: #5bcfde; display: flex; align-items: center; justify-content: center;">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="white"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                                    </div>
+                                    <div>
+                                        <div id="tile-preview-title-selected" style="font-size: 1.1em; font-weight: bold; color: #2d3748;"><?php echo esc_html($no_rewards_text); ?></div>
+                                        <div id="tile-preview-subtitle-selected" style="font-size: 0.95em; color: #718096;">(selected)</div>
+                                    </div>
                                 </div>
-                                <div class="wolve-tier-progress-container" id="progress-preview-container">
-                                    <div class="wolve-tier-progress-bar" id="progress-preview-bar"
-                                         style="width: 100%; height: 20px; border-radius: 10px; background-color: #e0e0e0; overflow: hidden;">
-                                        <div class="wolve-tier-progress-fill" id="progress-preview-fill"
-                                             style="width: 75%; height: 100%; border-radius: 10px; background-color: #3de2c0; transition: width 1s;">
+                                <div id="tile-preview-item" style="display: flex; align-items: center; padding: 15px 20px; background-color: #ffffff; border-radius: 8px; margin-bottom: 10px; border: 2px solid <?php echo esc_attr(get_option('wolve_loyalty_tile_border_color', '#e2e8f0')); ?>;">
+                                    <div id="tile-preview-checkbox" style="width: 22px; height: 22px; border: 2px solid #ccc; border-radius: 50%; margin-right: 15px; background-color: #fff;"></div>
+                                    <div>
+                                        <div id="tile-preview-title" style="font-size: 1.1em; font-weight: bold; color: #2d3748;">Bonus</div>
+                                        <div id="tile-preview-subtitle" style="font-size: 0.95em; color: #718096;">500 points</div>
+                                    </div>
+                                </div>
+                                <!-- Tier Card -->
+                                <div id="tier-preview-card" style="padding: 20px 25px; background-color: #ffffff; border-radius: 8px; margin-top: 5px; border: 2px solid <?php echo esc_attr(get_option('wolve_loyalty_tile_border_color', '#e2e8f0')); ?>;">
+                                    <div id="tier-preview-title" style="font-size: 1.25em; font-weight: bold; margin-bottom: 2px; color: #2d3748;">Silver Tier</div>
+                                    <div id="tier-preview-points" style="font-size: 1.1em; margin-bottom: 2px; color: #2d3748;">Points: 750 / 1000</div>
+                                    <div id="tier-preview-next-level" style="font-size: 0.9em; margin-bottom: 2px; color: #718096;">Next tier: Gold</div>
+                                    <div id="tier-preview-remaining" style="font-size: 0.9em; margin-bottom: 8px; color: #718096;">250 points left</div>
+                                    <div id="progress-preview-container" style="margin-top: 15px; width: 100%;">
+                                        <div id="progress-preview-bar" style="width: 100%; height: 20px; border-radius: 10px; background-color: #e0e0e0; overflow: hidden;">
+                                            <div id="progress-preview-fill" style="width: 75%; height: 100%; border-radius: 10px; background-color: #3de2c0; transition: all 0.3s ease;"></div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
                             <p class="description" style="margin-top: 10px;">
-                                <?php esc_html_e('This is how the tier progress bar will appear in the benefits display.', 'wolve-loyalty'); ?>
+                                <?php esc_html_e('Preview of how tiles and tier card will appear together.', 'wolve-loyalty'); ?>
                             </p>
                         </td>
                     </tr>
-                </tbody>
-            </table>
-
-            <!-- Tier Display Labels Settings -->
-            <h3 style="margin-top: 30px;"><?php esc_html_e('Tier Display Labels', 'wolve-loyalty'); ?></h3>
-            <p style="color: #666; margin-bottom: 20px;">
-                <?php esc_html_e('Customize the text labels for tier display. Leave empty to use default values.', 'wolve-loyalty'); ?>
-            </p>
-
-            <table class="form-table">
-                <tbody>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_tier_progress_enabled"><?php esc_html_e('Show Progress Bar', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <label>
+                                <input type="checkbox"
+                                       id="wolve_loyalty_tier_progress_enabled"
+                                       name="wolve_loyalty_tier_progress_enabled"
+                                       value="yes"
+                                       <?php checked(get_option('wolve_loyalty_tier_progress_enabled', 'yes'), 'yes'); ?>>
+                                <?php esc_html_e('Display progress bar in tier card', 'wolve-loyalty'); ?>
+                            </label>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th colspan="2" style="padding-top: 30px;">
+                            <h3 style="margin: 0;"><?php esc_html_e('Tier Display Labels', 'wolve-loyalty'); ?></h3>
+                            <p style="color: #666; margin: 5px 0 0 0; font-weight: normal;">
+                                <?php esc_html_e('Customize the text labels for tier display. Leave empty to use default values.', 'wolve-loyalty'); ?>
+                            </p>
+                        </th>
+                    </tr>
                     <tr>
                         <th scope="row">
                             <label for="wolve_loyalty_tier_points_label"><?php esc_html_e('Points Label', 'wolve-loyalty'); ?></label>
@@ -1229,8 +1471,9 @@ function wolve_loyalty_settings_page()
         // Initial tier progress preview
         updateTierProgressPreview();
 
-        // Tier Text Preview Update
+        // Tier Text Preview Update - uses English defaults for example display
         function updateTierTextPreview() {
+            // Always use English for preview example
             var pointsLabel = $('#wolve_loyalty_tier_points_label').val() || 'Points';
             var pointsFormat = $('#wolve_loyalty_tier_points_format').val() || '{current} / {total}';
             var nextTierLabel = $('#wolve_loyalty_tier_next_label').val() || 'Next tier';
@@ -1238,14 +1481,14 @@ function wolve_loyalty_settings_page()
 
             // Format points display
             var formattedPoints = pointsFormat.replace('{current}', '750').replace('{total}', '1000');
-            $('#preview-points-text').text(pointsLabel + ': ' + formattedPoints);
+            $('#tier-preview-points').text(pointsLabel + ': ' + formattedPoints);
 
             // Update next tier text
-            $('#preview-next-tier-text').text(nextTierLabel + ': Gold');
+            $('#tier-preview-next-level').text(nextTierLabel + ': Gold');
 
             // Update points remaining text
             var formattedPointsRemaining = pointsRemainingFormat.replace('{points_remaining}', '250');
-            $('#preview-points-remaining').text(formattedPointsRemaining);
+            $('#tier-preview-remaining').text(formattedPointsRemaining);
         }
 
         // Listen for changes on tier text inputs
@@ -1253,8 +1496,119 @@ function wolve_loyalty_settings_page()
             updateTierTextPreview();
         });
 
-        // Initial tier text preview update
-        updateTierTextPreview();
+        // Don't update tier text preview on load - keep hardcoded English example
+
+        // Tile Colors Preview
+        function updateTilePreview() {
+            var bgColor = $('#wolve_loyalty_tile_bg_color').val();
+            var selectedBgColor = $('#wolve_loyalty_tile_selected_bg_color').val();
+            var accentColor = $('#wolve_loyalty_tile_accent_color').val();
+            var borderColor = $('#wolve_loyalty_tile_border_color').val();
+            var textColor = $('#wolve_loyalty_tile_text_color').val();
+            var textSecondaryColor = $('#wolve_loyalty_tile_text_secondary_color').val();
+
+            // Update normal tile
+            $('#tile-preview-item').css({
+                'background-color': bgColor,
+                'border-color': borderColor
+            });
+            $('#tile-preview-title').css('color', textColor);
+            $('#tile-preview-subtitle').css('color', textSecondaryColor);
+
+            // Update selected tile
+            $('#tile-preview-item-selected').css({
+                'background-color': selectedBgColor,
+                'border-color': accentColor
+            });
+            $('#tile-preview-checkbox-selected').css({
+                'background-color': accentColor,
+                'border-color': accentColor
+            });
+            $('#tile-preview-title-selected').css('color', textColor);
+            $('#tile-preview-subtitle-selected').css('color', textSecondaryColor);
+
+            // Update tier card
+            $('#tier-preview-card').css({
+                'background-color': bgColor,
+                'border-color': borderColor
+            });
+            $('#tier-preview-title').css('color', textColor);
+            $('#tier-preview-points').css('color', textColor);
+            $('#tier-preview-next-level').css('color', textSecondaryColor);
+            $('#tier-preview-remaining').css('color', textSecondaryColor);
+
+            // Update heading color
+            $('#preview-benefits-heading').css('color', textColor);
+        }
+
+        // Sync tile color inputs
+        $('#wolve_loyalty_tile_bg_color').on('input change', function() {
+            $('#wolve_loyalty_tile_bg_color_text').val($(this).val());
+            updateTilePreview();
+        });
+        $('#wolve_loyalty_tile_bg_color_text').on('input', function() {
+            $('#wolve_loyalty_tile_bg_color').val($(this).val());
+            updateTilePreview();
+        });
+
+        $('#wolve_loyalty_tile_selected_bg_color').on('input change', function() {
+            $('#wolve_loyalty_tile_selected_bg_color_text').val($(this).val());
+            updateTilePreview();
+        });
+        $('#wolve_loyalty_tile_selected_bg_color_text').on('input', function() {
+            $('#wolve_loyalty_tile_selected_bg_color').val($(this).val());
+            updateTilePreview();
+        });
+
+        $('#wolve_loyalty_tile_accent_color').on('input change', function() {
+            $('#wolve_loyalty_tile_accent_color_text').val($(this).val());
+            updateTilePreview();
+        });
+        $('#wolve_loyalty_tile_accent_color_text').on('input', function() {
+            $('#wolve_loyalty_tile_accent_color').val($(this).val());
+            updateTilePreview();
+        });
+
+        $('#wolve_loyalty_tile_text_color').on('input change', function() {
+            $('#wolve_loyalty_tile_text_color_text').val($(this).val());
+            updateTilePreview();
+        });
+        $('#wolve_loyalty_tile_text_color_text').on('input', function() {
+            $('#wolve_loyalty_tile_text_color').val($(this).val());
+            updateTilePreview();
+        });
+
+        $('#wolve_loyalty_tile_text_secondary_color').on('input change', function() {
+            $('#wolve_loyalty_tile_text_secondary_color_text').val($(this).val());
+            updateTilePreview();
+        });
+        $('#wolve_loyalty_tile_text_secondary_color_text').on('input', function() {
+            $('#wolve_loyalty_tile_text_secondary_color').val($(this).val());
+            updateTilePreview();
+        });
+
+        $('#wolve_loyalty_tile_border_color').on('input change', function() {
+            $('#wolve_loyalty_tile_border_color_text').val($(this).val());
+            updateTilePreview();
+        });
+        $('#wolve_loyalty_tile_border_color_text').on('input', function() {
+            $('#wolve_loyalty_tile_border_color').val($(this).val());
+            updateTilePreview();
+        });
+
+        // Initial tile preview update
+        updateTilePreview();
+
+        // Benefits text preview update
+        $('#wolve_loyalty_benefits_heading').on('input keyup', function() {
+            var heading = $(this).val() || '<?php echo esc_js(__('Your benefits', 'wolve-loyalty')); ?>';
+            $('#preview-benefits-heading').text(heading);
+        });
+
+        $('#wolve_loyalty_no_rewards_text').on('input keyup', function() {
+            var noRewardsText = $(this).val() || '<?php echo esc_js(__('Do not use my rewards', 'wolve-loyalty')); ?>';
+            $('#tile-preview-title-selected').text(noRewardsText);
+        });
     });
     </script>
 

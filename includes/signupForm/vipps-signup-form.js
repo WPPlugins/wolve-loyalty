@@ -1,5 +1,109 @@
 jQuery(document).ready(function($) {
-    
+
+    // Mobile app-switch recovery: Track pending signups and check status on return
+    var PENDING_SIGNUP_KEY = 'wolve_vipps_pending_signup';
+
+    // Check if we have a pending signup when page becomes visible (returning from Vipps app)
+    document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'visible') {
+            checkPendingSignupStatus();
+        }
+    });
+
+    // Also check on page load in case we're returning from app switch
+    checkPendingSignupStatus();
+
+    function checkPendingSignupStatus() {
+        var pendingData = sessionStorage.getItem(PENDING_SIGNUP_KEY);
+        if (!pendingData) {
+            return;
+        }
+
+        try {
+            var pending = JSON.parse(pendingData);
+            // Only check if signup was started recently (within 5 minutes)
+            var fiveMinutesAgo = Date.now() - (5 * 60 * 1000);
+            if (pending.timestamp < fiveMinutesAgo) {
+                sessionStorage.removeItem(PENDING_SIGNUP_KEY);
+                return;
+            }
+
+            // Check if we're in loading state (AJAX still pending) - don't interfere
+            if ($('.vipps-loading-state').is(':visible')) {
+                return;
+            }
+
+            console.log('Checking pending Vipps signup status for phone:', pending.phone);
+
+            // Call the status check endpoint
+            $.ajax({
+                url: wolve_signup_ajax.ajax_url,
+                type: 'POST',
+                data: {
+                    action: 'wolve_check_vipps_status',
+                    nonce: wolve_signup_ajax.nonce,
+                    phone: pending.phone
+                },
+                success: function(response) {
+                    if (response.success && response.data.status === 'registered') {
+                        console.log('Vipps signup completed successfully (recovered from app switch)');
+
+                        // Clear pending state
+                        sessionStorage.removeItem(PENDING_SIGNUP_KEY);
+
+                        // Show success state
+                        $('.wolve-vipps-form').hide();
+                        $('.vipps-states').show();
+                        $('.vipps-loading-state').hide();
+                        $('.vipps-error-state').hide();
+                        $('.vipps-success-state').show();
+
+                        // Show success message
+                        var successMsg = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.signup_success)
+                            ? wolve_vipps_translations.signup_success
+                            : 'Du er nå registrert!';
+                        $('.vipps-success-text').html(successMsg);
+
+                        // Show greeting with name if available
+                        if (response.data.first_name) {
+                            setTimeout(function() {
+                                $('.vipps-success-text').fadeOut(500, function() {
+                                    var hello = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.hello_greeting)
+                                        ? wolve_vipps_translations.hello_greeting
+                                        : 'Hei';
+                                    $('.vipps-greeting-text').text(hello + ' ' + response.data.first_name).fadeIn(500, function() {
+                                        setTimeout(function() {
+                                            $('.vipps-benefits-text').css('display', '').hide().fadeIn(500);
+                                        }, 1000);
+                                    });
+                                });
+                            }, 1000);
+                        }
+
+                        // Auto-login with fresh token
+                        if (response.data.login_token) {
+                            setTimeout(function() {
+                                console.log('Reloading page with login token (recovered)...');
+                                var separator = window.location.href.includes('?') ? '&' : '?';
+                                window.location.href = window.location.href + separator + 'vipps_login=' + response.data.login_token;
+                            }, 1000);
+                        }
+                    } else {
+                        console.log('Vipps signup not yet complete:', response.data ? response.data.status : 'unknown');
+                        // Keep pending state, user might not have completed Vipps flow yet
+                    }
+                },
+                error: function(xhr, status, error) {
+                    console.log('Status check failed:', error);
+                    // Don't clear pending state on network error
+                }
+            });
+        } catch (e) {
+            console.error('Error parsing pending signup data:', e);
+            sessionStorage.removeItem(PENDING_SIGNUP_KEY);
+        }
+    }
+
     // Tab switching functionality
     $('.wolve-tab-button').on('click', function() {
         const $button = $(this);
@@ -79,6 +183,12 @@ jQuery(document).ready(function($) {
         $('.vipps-loading-state').show();
         $('.vipps-success-state, .vipps-error-state').hide();
 
+        // Store pending signup in sessionStorage for app-switch recovery
+        sessionStorage.setItem(PENDING_SIGNUP_KEY, JSON.stringify({
+            phone: fullPhoneNumber,
+            timestamp: Date.now()
+        }));
+
         // Make AJAX request to WordPress
         $.ajax({
             url: wolve_signup_ajax.ajax_url,
@@ -93,10 +203,13 @@ jQuery(document).ready(function($) {
             },
             success: function(response) {
                 if (response.success) {
+                    // Clear pending signup state - completed successfully
+                    sessionStorage.removeItem(PENDING_SIGNUP_KEY);
+
                     // Hide loading, show success
                     $('.vipps-loading-state').hide();
                     $('.vipps-success-state').show();
-                    
+
                     // Log the response for debugging
                     console.log('Vipps success response:', response.data);
 
@@ -170,36 +283,185 @@ jQuery(document).ready(function($) {
                             // Add login token to URL for auto-login after reload
                             const separator = window.location.href.includes('?') ? '&' : '?';
                             window.location.href = window.location.href + separator + 'vipps_login=' + response.data.login_token;
-                        }, 3000); // Wait for greeting (1s) + benefits text (1s) + reading time (1s) = 3s total
+                        }, 1000); // Wait for greeting (1s) + benefits text (1s) + reading time (1s) = 3s total
                     } else if (isAuthenticated === '1') {
                         // For authenticated users, just reload the page to show the success state
                         setTimeout(function() {
                             console.log('Reloading page for authenticated user...');
                             window.location.reload();
-                        }, 3000);
+                        }, 1000);
                     }
                 } else {
-                    // Show error with message
+                    // Before showing error, check if signup actually succeeded (edge case recovery)
                     console.error('Vipps registration error:', response.data.message);
-                    $('.vipps-loading-state').hide();
-                    $('.vipps-error-state').show();
+
+                    var pendingData = sessionStorage.getItem(PENDING_SIGNUP_KEY);
+                    if (pendingData) {
+                        try {
+                            var pending = JSON.parse(pendingData);
+                            console.log('Response failed, checking if signup completed anyway for:', pending.phone);
+
+                            $.ajax({
+                                url: wolve_signup_ajax.ajax_url,
+                                type: 'POST',
+                                data: {
+                                    action: 'wolve_check_vipps_status',
+                                    nonce: wolve_signup_ajax.nonce,
+                                    phone: pending.phone
+                                },
+                                success: function(statusResponse) {
+                                    if (statusResponse.success && statusResponse.data.status === 'registered') {
+                                        console.log('Signup was actually successful despite error response');
+
+                                        sessionStorage.removeItem(PENDING_SIGNUP_KEY);
+
+                                        $('.vipps-loading-state').hide();
+                                        $('.vipps-error-state').hide();
+                                        $('.vipps-success-state').show();
+
+                                        var successMsg = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.signup_success)
+                                            ? wolve_vipps_translations.signup_success
+                                            : 'Du er nå registrert!';
+                                        $('.vipps-success-text').html(successMsg);
+
+                                        if (statusResponse.data.first_name) {
+                                            setTimeout(function() {
+                                                $('.vipps-success-text').fadeOut(500, function() {
+                                                    var hello = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.hello_greeting)
+                                                        ? wolve_vipps_translations.hello_greeting
+                                                        : 'Hei';
+                                                    $('.vipps-greeting-text').text(hello + ' ' + statusResponse.data.first_name).fadeIn(500, function() {
+                                                        setTimeout(function() {
+                                                            $('.vipps-benefits-text').css('display', '').hide().fadeIn(500);
+                                                        }, 1000);
+                                                    });
+                                                });
+                                            }, 1000);
+                                        }
+
+                                        if (statusResponse.data.login_token) {
+                                            setTimeout(function() {
+                                                var separator = window.location.href.includes('?') ? '&' : '?';
+                                                window.location.href = window.location.href + separator + 'vipps_login=' + statusResponse.data.login_token;
+                                            }, 1000);
+                                        }
+                                    } else {
+                                        sessionStorage.removeItem(PENDING_SIGNUP_KEY);
+                                        $('.vipps-loading-state').hide();
+                                        $('.vipps-error-state').show();
+                                    }
+                                },
+                                error: function() {
+                                    sessionStorage.removeItem(PENDING_SIGNUP_KEY);
+                                    $('.vipps-loading-state').hide();
+                                    $('.vipps-error-state').show();
+                                }
+                            });
+                        } catch (e) {
+                            sessionStorage.removeItem(PENDING_SIGNUP_KEY);
+                            $('.vipps-loading-state').hide();
+                            $('.vipps-error-state').show();
+                        }
+                    } else {
+                        $('.vipps-loading-state').hide();
+                        $('.vipps-error-state').show();
+                    }
                 }
             },
             error: function(xhr, status, error) {
                 console.error('Vipps AJAX error:', error);
-                // Hide loading, show error
-                $('.vipps-loading-state').hide();
-                $('.vipps-error-state').show();
+
+                // Before showing error, check if signup actually succeeded (app-switch recovery)
+                var pendingData = sessionStorage.getItem(PENDING_SIGNUP_KEY);
+                if (pendingData) {
+                    try {
+                        var pending = JSON.parse(pendingData);
+                        console.log('AJAX failed, checking if signup completed anyway for:', pending.phone);
+
+                        // Try status check before showing error
+                        $.ajax({
+                            url: wolve_signup_ajax.ajax_url,
+                            type: 'POST',
+                            data: {
+                                action: 'wolve_check_vipps_status',
+                                nonce: wolve_signup_ajax.nonce,
+                                phone: pending.phone
+                            },
+                            success: function(statusResponse) {
+                                if (statusResponse.success && statusResponse.data.status === 'registered') {
+                                    console.log('Signup was actually successful despite AJAX error');
+
+                                    // Clear pending state
+                                    sessionStorage.removeItem(PENDING_SIGNUP_KEY);
+
+                                    // Show success instead of error
+                                    $('.vipps-loading-state').hide();
+                                    $('.vipps-error-state').hide();
+                                    $('.vipps-success-state').show();
+
+                                    var successMsg = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.signup_success)
+                                        ? wolve_vipps_translations.signup_success
+                                        : 'Du er nå registrert!';
+                                    $('.vipps-success-text').html(successMsg);
+
+                                    if (statusResponse.data.first_name) {
+                                        setTimeout(function() {
+                                            $('.vipps-success-text').fadeOut(500, function() {
+                                                var hello = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.hello_greeting)
+                                                    ? wolve_vipps_translations.hello_greeting
+                                                    : 'Hei';
+                                                $('.vipps-greeting-text').text(hello + ' ' + statusResponse.data.first_name).fadeIn(500, function() {
+                                                    setTimeout(function() {
+                                                        $('.vipps-benefits-text').css('display', '').hide().fadeIn(500);
+                                                    }, 1000);
+                                                });
+                                            });
+                                        }, 1000);
+                                    }
+
+                                    if (statusResponse.data.login_token) {
+                                        setTimeout(function() {
+                                            var separator = window.location.href.includes('?') ? '&' : '?';
+                                            window.location.href = window.location.href + separator + 'vipps_login=' + statusResponse.data.login_token;
+                                        }, 1000);
+                                    }
+                                } else {
+                                    // Really failed, show error
+                                    sessionStorage.removeItem(PENDING_SIGNUP_KEY);
+                                    $('.vipps-loading-state').hide();
+                                    $('.vipps-error-state').show();
+                                }
+                            },
+                            error: function() {
+                                // Status check failed too, show error
+                                sessionStorage.removeItem(PENDING_SIGNUP_KEY);
+                                $('.vipps-loading-state').hide();
+                                $('.vipps-error-state').show();
+                            }
+                        });
+                    } catch (e) {
+                        sessionStorage.removeItem(PENDING_SIGNUP_KEY);
+                        $('.vipps-loading-state').hide();
+                        $('.vipps-error-state').show();
+                    }
+                } else {
+                    // No pending data, just show error
+                    $('.vipps-loading-state').hide();
+                    $('.vipps-error-state').show();
+                }
             }
         });
     }
     
     // Try again button handler
     $(document).on('click', '.vipps-try-again-btn', function() {
+        // Clear pending signup state
+        sessionStorage.removeItem(PENDING_SIGNUP_KEY);
+
         // Hide states and show form again
         $('.vipps-states').hide();
         $('.wolve-vipps-form').show();
-        
+
         // Clear any messages
         $('#wolve-signup-messages').removeClass('success error').hide().text('');
     });

@@ -4,8 +4,8 @@
  * Description:       Automate rewards, boost repeat purchases and grow revenue. Online and in-store.
  * Author:            Wolve AI
  * Author URI:        https://wolve.ai
- * Tested up to:      6.9.0
- * Version:           1.4.0
+ * Tested up to:      6.9.1
+ * Version:           1.5.0
  * Text Domain:       wolve-loyalty
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -81,8 +81,6 @@ class Wolveloyalty
         add_action('user_register', array($this, 'handle_customer_created_event'));
         add_action('admin_post_connect_and_activate', array($this, 'connect_and_activate'));
         add_action('admin_post_disconnect', array($this, 'disconnect'));
-        add_action('wp_ajax_apply_cashpoints', 'apply_cashpoints');
-        add_action('wp_ajax_nopriv_apply_cashpoints', 'apply_cashpoints');
 
     }
     
@@ -484,7 +482,7 @@ add_action( 'wp_enqueue_scripts', function () {
             'wolve-loyalty-my-account',
             $base . 'includes/my-account/my-account.css',
             [],
-            '1.0'
+            '1.9'  // Show first 3 coupons by default, rest behind "Vis alle"
         );
 
         wp_enqueue_script(
@@ -510,7 +508,7 @@ add_action( 'wp_enqueue_scripts', function () {
             'wolve-signup-form-styles',
             $base . 'includes/signupForm/signup-form.css',
             [],
-            '1.0.0'
+            '1.1.0'  // Added country code field styling
         );
         
         // Enqueue JavaScript
@@ -542,7 +540,7 @@ add_action( 'wp_enqueue_scripts', function() {
             'wolve-signup-form-styles',
             $base . 'includes/signupForm/signup-form.css',
             [],
-            '1.0.0'
+            '1.1.0'  // Added country code field styling
         );
         
         // Enqueue Vipps-specific CSS

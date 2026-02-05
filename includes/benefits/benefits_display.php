@@ -49,9 +49,17 @@ function wolve_loyalty_display_benefits()
     // Get custom no rewards text or use default
     $default_no_rewards = __('Do not use my rewards', 'wolve-loyalty');
     $no_rewards_text = get_option('wolve_loyalty_no_rewards_text', $default_no_rewards);
+
+    // Get tile color settings
+    $tile_bg_color = get_option('wolve_loyalty_tile_bg_color', '#ffffff');
+    $tile_selected_bg_color = get_option('wolve_loyalty_tile_selected_bg_color', '#f0fbfa');
+    $tile_accent_color = get_option('wolve_loyalty_tile_accent_color', '#5bcfde');
+    $tile_border_color = get_option('wolve_loyalty_tile_border_color', '#e2e8f0');
+    $tile_text_color = get_option('wolve_loyalty_tile_text_color', '#2d3748');
+    $tile_text_secondary_color = get_option('wolve_loyalty_tile_text_secondary_color', '#718096');
     ?>
 
-<div class="wolve-loyalty-benefits-container">
+<div class="wolve-loyalty-benefits-container" style="--tile-bg: <?php echo esc_attr($tile_bg_color); ?>; --tile-selected-bg: <?php echo esc_attr($tile_selected_bg_color); ?>; --tile-accent: <?php echo esc_attr($tile_accent_color); ?>; --tile-border: <?php echo esc_attr($tile_border_color); ?>; --tile-text: <?php echo esc_attr($tile_text_color); ?>; --tile-text-secondary: <?php echo esc_attr($tile_text_secondary_color); ?>;">
     <h3><?php echo esc_html($benefits_heading); ?></h3>
     <label class="wolve-loyalty-benefit-item">
         <input type="radio" name="wolve_loyalty_benefit" value="0" data-wolve-loyalty-type="none"
@@ -154,39 +162,31 @@ function wolve_loyalty_display_benefits()
         // Replace placeholder with actual points remaining
         $formatted_points_remaining = str_replace('{points_remaining}', number_format($points_to_next), $points_remaining_format);
         ?>
-    <label class="wolve-loyalty-benefit-item wolve-loyalty-tier-item" style="cursor:default;">
-        <div class="wolve-loyalty-benefit-details">
-            <span class="wolve-loyalty-benefit-title"><?php echo esc_html( $tier['title'] ); ?></span>
-            <span class="notranslate"
-                translate="no"><?php echo esc_html( $points_label ) . ': ' . esc_html( $formatted_points ); ?></span>
-            <small
-                class="wolve-loyalty-tier-next"><?php echo esc_html( $next_tier_label ) . ': ' . esc_html( $tier['currentTierName'] ); ?></small>
-            <?php if ($points_to_next > 0): ?>
-            <small
-                class="wolve-loyalty-tier-remaining" style="color: #777;"><?php echo esc_html( $formatted_points_remaining ); ?></small>
-            <?php endif; ?>
+    <div class="wolve-loyalty-tier-card">
+        <div class="wolve-loyalty-tier-title"><?php echo esc_html( $tier['title'] ); ?></div>
+        <div class="wolve-loyalty-tier-points notranslate" translate="no"><?php echo esc_html( $points_label ) . ': ' . esc_html( $formatted_points ); ?></div>
+        <div class="wolve-loyalty-tier-next-level"><?php echo esc_html( $next_tier_label ) . ': ' . esc_html( $tier['currentTierName'] ); ?></div>
+        <?php if ($points_to_next > 0): ?>
+        <div class="wolve-loyalty-tier-remaining"><?php echo esc_html( $formatted_points_remaining ); ?></div>
+        <?php endif; ?>
 
-            <?php if ($progress_enabled === 'yes' && $points_to_next > 0): ?>
-            <div class="wolve-tier-progress-container <?php echo esc_attr($progress_style); ?>">
-                <div class="wolve-tier-progress-bar"
-                     style="background-color: <?php echo esc_attr($progress_bg_color); ?>; position: relative;">
-                    <div class="wolve-tier-progress-fill"
-                         data-progress="<?php echo esc_attr($progress_percentage); ?>"
-                         style="width: <?php echo esc_attr($progress_percentage); ?>%;
-                                <?php if ($progress_style === 'gradient'): ?>
-                                    background: linear-gradient(90deg, <?php echo esc_attr($progress_color); ?> 0%, <?php echo esc_attr(wolve_adjust_hex_brightness($progress_color, 30)); ?> 100%);
-                                <?php else: ?>
-                                    background-color: <?php echo esc_attr($progress_color); ?>;
-                                <?php endif; ?>
-                                height: 100%;
-                                display: block;
-                                position: relative;">
-                    </div>
+        <?php if ($progress_enabled === 'yes' && $points_to_next > 0): ?>
+        <div class="wolve-tier-progress-container <?php echo esc_attr($progress_style); ?>">
+            <div class="wolve-tier-progress-bar"
+                 style="background-color: <?php echo esc_attr($progress_bg_color); ?>;">
+                <div class="wolve-tier-progress-fill"
+                     data-progress="<?php echo esc_attr($progress_percentage); ?>"
+                     style="width: <?php echo esc_attr($progress_percentage); ?>%;
+                            <?php if ($progress_style === 'gradient'): ?>
+                                background: linear-gradient(90deg, <?php echo esc_attr($progress_color); ?> 0%, <?php echo esc_attr(wolve_adjust_hex_brightness($progress_color, 30)); ?> 100%);
+                            <?php else: ?>
+                                background-color: <?php echo esc_attr($progress_color); ?>;
+                            <?php endif; ?>">
                 </div>
             </div>
-            <?php endif; ?>
         </div>
-    </label>
+        <?php endif; ?>
+    </div>
     <?php endif; ?>
 </div>
 <?php
@@ -224,6 +224,7 @@ function wolve_loyalty_add_benefits_to_checkout()
             'aria-valuemin' => array(),
             'aria-valuemax' => array(),
             'aria-label' => array(),
+            'translate' => array(),
         ),
         'label' => array(
             'for' => array(),
@@ -295,6 +296,64 @@ function wolve_loyalty_apply_benefit_discount()
             wp_die();
         }
 
+        // SECURITY FIX: Validate benefit value against user's actual available rewards from API
+        // Never trust client-submitted discount amounts
+        $wolve_loyalty_api = new Wolve_Loyalty_PlatformAPI();
+        $wolve_loyalty_benefits = $wolve_loyalty_api->get_loyalty_rewards();
+
+        if (empty($wolve_loyalty_benefits)) {
+            error_log('Unable to fetch user loyalty rewards for validation');
+            wp_die(esc_html__('Unable to verify rewards. Please try again.', 'wolve-loyalty'), '', ['response' => 400]);
+        }
+
+        $is_valid_benefit = false;
+        $server_benefit_value = 0;
+
+        // Validate cashpoints
+        if ($wolve_loyalty_benefit_type === 'cashpoints') {
+            if (isset($wolve_loyalty_benefits['cashpoints']) && is_array($wolve_loyalty_benefits['cashpoints'])) {
+                foreach ($wolve_loyalty_benefits['cashpoints'] as $cashpoint) {
+                    if ($cashpoint['id'] == $wolve_loyalty_benefit_id) {
+                        // Use the server-side value, not the client-submitted value
+                        $server_benefit_value = floatval($cashpoint['pointsAsCurrency']);
+                        $is_valid_benefit = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!$is_valid_benefit) {
+                error_log('Invalid cashpoint benefit ID: ' . $wolve_loyalty_benefit_id);
+                wp_die(esc_html__('Invalid cashpoint reward selected.', 'wolve-loyalty'), '', ['response' => 400]);
+            }
+
+            // Security: Use server-validated value, not client value
+            $wolve_loyalty_benefit_value = $server_benefit_value;
+        }
+
+        // Validate coupons
+        if ($wolve_loyalty_benefit_type === 'coupon') {
+            if (isset($wolve_loyalty_benefits['coupons']) && is_array($wolve_loyalty_benefits['coupons'])) {
+                foreach ($wolve_loyalty_benefits['coupons'] as $coupon) {
+                    $coupon_external_id = isset($coupon['externalId']) ? $coupon['externalId'] : ($coupon['couponId'] ?? '');
+                    if ($coupon_external_id == $wolve_loyalty_benefit_id) {
+                        // Verify coupon is not expired
+                        if (isset($coupon['status']) && $coupon['status'] === 'EXPIRED') {
+                            error_log('Attempted to use expired coupon: ' . $wolve_loyalty_benefit_id);
+                            wp_die(esc_html__('This coupon has expired.', 'wolve-loyalty'), '', ['response' => 400]);
+                        }
+                        $is_valid_benefit = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!$is_valid_benefit) {
+                error_log('Invalid coupon benefit ID: ' . $wolve_loyalty_benefit_id);
+                wp_die(esc_html__('Invalid coupon reward selected.', 'wolve-loyalty'), '', ['response' => 400]);
+            }
+        }
+
         $cart_total = WC()->cart->get_cart_contents_total();
 
         // Cap discount only for cashpoints so we never over-discount.
@@ -312,6 +371,8 @@ function wolve_loyalty_apply_benefit_discount()
             // Send in points as pointsAsCurrency
             $points_used =  $wolve_loyalty_benefit_value;
             WC()->session->set( 'wolve_loyalty_benefit_used', $points_used );
+
+            error_log('Applied cashpoint discount - Server validated value: ' . $wolve_loyalty_benefit_value);
         }
 
         /* ---------------------------------------------------------------
@@ -509,7 +570,7 @@ function enqueue_wolve_loyalty_scripts()
         wp_enqueue_script('wc-checkout');
     }
     wp_enqueue_script('wolve-loyalty-benefits-script', plugin_dir_url(__FILE__) . 'benefits.js', array('jquery', 'wc-cart-fragments', 'wc-cart', 'wc-checkout'), '1.0', true);
-    wp_enqueue_style('wolve-loyalty-benefits-display-styles', plugin_dir_url(__FILE__) . 'benefits.css');
+    wp_enqueue_style('wolve-loyalty-benefits-display-styles', plugin_dir_url(__FILE__) . 'benefits.css', array(), '1.2');
     // Generate a nonce and pass it to JavaScript
     wp_localize_script('wolve-loyalty-benefits-script', 'wolveLoyaltyParams', array(
         'ajax_url' => admin_url('admin-ajax.php'),

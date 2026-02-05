@@ -10,6 +10,8 @@ class Wolve_Vipps_Signup_Form {
         add_shortcode('wolve_vipps_signup', [$this, 'render_vipps_shortcode']);
         add_action('wp_ajax_wolve_vipps_signup', [$this, 'handle_vipps_signup']);
         add_action('wp_ajax_nopriv_wolve_vipps_signup', [$this, 'handle_vipps_signup']);
+        add_action('wp_ajax_wolve_check_vipps_status', [$this, 'handle_check_vipps_status']);
+        add_action('wp_ajax_nopriv_wolve_check_vipps_status', [$this, 'handle_check_vipps_status']);
         add_action('init', [$this, 'handle_vipps_login_token']);
         add_action('wp_enqueue_scripts', [$this, 'localize_script']);
     }
@@ -562,6 +564,7 @@ class Wolve_Vipps_Signup_Form {
                     'user_email' => $email,
                     'first_name' => $first_name,
                     'last_name' => $last_name,
+                    'nickname' => $first_name,
                     'display_name' => trim($first_name . ' ' . $last_name)
                 ]);
                 
@@ -665,7 +668,116 @@ class Wolve_Vipps_Signup_Form {
             wp_send_json_error(['message' => __('Oisann, noe gikk galt', 'wolve-loyalty')]);
         }
     }
-    
+
+    /**
+     * Handle AJAX request to check Vipps signup status
+     * Used for mobile app-switch recovery when AJAX callback doesn't fire
+     */
+    public function handle_check_vipps_status() {
+        // Verify nonce
+        if (!isset($_POST['nonce']) || !wp_verify_nonce($_POST['nonce'], 'wolve_signup_nonce')) {
+            wp_send_json_error(['message' => __('Security verification failed.', 'wolve-loyalty')]);
+            return;
+        }
+
+        // Get phone number
+        $phone = isset($_POST['phone']) ? sanitize_text_field($_POST['phone']) : '';
+        if (empty($phone)) {
+            wp_send_json_error(['message' => __('Phone number is required.', 'wolve-loyalty'), 'status' => 'missing_phone']);
+            return;
+        }
+
+        // Ensure phone number has + prefix
+        if (strpos($phone, '+') !== 0) {
+            $phone = '+' . $phone;
+        }
+
+        error_log('Wolve Loyalty: Checking Vipps status for phone: ' . $phone);
+
+        // First check Wolve API directly - this is the source of truth
+        $api = new Wolve_Loyalty_PlatformAPI();
+        $member_data = $api->get_member($phone);
+
+        if (!is_array($member_data)) {
+            // Member not found in Wolve - registration not complete yet
+            error_log('Wolve Loyalty: Member not found in Wolve API for phone ' . $phone);
+            wp_send_json_error(['message' => __('Registration not complete yet.', 'wolve-loyalty'), 'status' => 'not_found']);
+            return;
+        }
+
+        // Member exists in Wolve! Now find or create WordPress user
+        error_log('Wolve Loyalty: Member found in Wolve API, looking up WordPress user');
+
+        // Find user by phone number in WordPress
+        $existing_users = get_users([
+            'meta_key' => 'billing_phone',
+            'meta_value' => $phone,
+            'number' => 1
+        ]);
+
+        $user_id = null;
+        $first_name = isset($member_data['firstName']) ? $member_data['firstName'] : '';
+
+        if (!empty($existing_users)) {
+            $user = $existing_users[0];
+            $user_id = $user->ID;
+
+            // Check if user is still pending verification (means WP hasn't been updated with Vipps data)
+            $is_pending = get_user_meta($user_id, 'pending_vipps_verification', true);
+            if ($is_pending) {
+                // Update WordPress user with data from Wolve API
+                $email = isset($member_data['email']) ? $member_data['email'] : '';
+                $last_name = isset($member_data['lastName']) ? $member_data['lastName'] : '';
+
+                if (!empty($email)) {
+                    // Check if email can be used
+                    $existing_email_user = get_user_by('email', $email);
+                    if (!$existing_email_user || $existing_email_user->ID == $user_id) {
+                        wp_update_user([
+                            'ID' => $user_id,
+                            'user_email' => $email,
+                            'first_name' => $first_name,
+                            'last_name' => $last_name,
+                            'nickname' => $first_name,
+                            'display_name' => trim($first_name . ' ' . $last_name)
+                        ]);
+                    }
+                }
+
+                // Update billing info
+                update_user_meta($user_id, 'billing_first_name', $first_name);
+                update_user_meta($user_id, 'billing_last_name', $last_name);
+                if (!empty($email)) {
+                    update_user_meta($user_id, 'billing_email', $email);
+                }
+
+                // Remove pending flag
+                delete_user_meta($user_id, 'pending_vipps_verification');
+
+                error_log('Wolve Loyalty: Updated pending WordPress user ' . $user_id . ' with Wolve data');
+            }
+        } else {
+            // No WordPress user found - this shouldn't happen normally
+            // But we can still log them in by creating a user
+            error_log('Wolve Loyalty: No WordPress user found for phone ' . $phone . ', member exists in Wolve');
+            wp_send_json_error(['message' => __('User account not found.', 'wolve-loyalty'), 'status' => 'wp_user_not_found']);
+            return;
+        }
+
+        // Generate login token
+        $login_token = wp_generate_password(32, false);
+        set_transient('vipps_login_' . $login_token, $user_id, 60);
+
+        error_log('Wolve Loyalty: Status check successful for user ' . $user_id . ', created login token');
+
+        wp_send_json_success([
+            'status' => 'registered',
+            'login_token' => $login_token,
+            'first_name' => $first_name,
+            'user_id' => $user_id
+        ]);
+    }
+
     public function localize_script() {
         // Only localize on pages where the signup form might be used
         if (is_page() || is_single() || is_front_page()) {

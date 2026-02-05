@@ -5,6 +5,162 @@
   --wolve-accent-gold: #d4af37;
 }
 
+/* =============================================
+   MEMBER CARD STYLES (matches tier tile preview)
+   ============================================= */
+.wolve-member-card {
+    position: relative;
+    padding: 20px 25px;
+    background-color: var(--card-bg, #ffffff);
+    border-radius: 8px;
+    margin-bottom: 20px;
+    border: 2px solid var(--card-border, #e2e8f0);
+}
+
+/* 3-dot menu in corner */
+.wolve-member-menu {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+}
+
+.wolve-member-menu-trigger {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: 28px;
+    height: 28px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 4px;
+    transition: background-color 0.2s ease;
+}
+
+.wolve-member-menu-trigger:hover {
+    background-color: var(--card-border, #e2e8f0);
+}
+
+.wolve-menu-dot {
+    width: 4px;
+    height: 4px;
+    background-color: var(--card-text-secondary, #718096);
+    border-radius: 50%;
+}
+
+.wolve-member-menu-dropdown {
+    display: none;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    min-width: 140px;
+    background-color: var(--card-bg, #ffffff);
+    border: 1px solid var(--card-border, #e2e8f0);
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    z-index: 100;
+    margin-top: 4px;
+}
+
+.wolve-member-menu:hover .wolve-member-menu-dropdown,
+.wolve-member-menu:focus-within .wolve-member-menu-dropdown {
+    display: block;
+}
+
+.wolve-menu-item {
+    display: block;
+    padding: 10px 15px;
+    color: var(--card-text, #2d3748);
+    text-decoration: none;
+    font-size: 0.9em;
+    transition: background-color 0.2s ease;
+}
+
+.wolve-menu-item:hover {
+    background-color: var(--card-border, #e2e8f0);
+    color: var(--card-text, #2d3748);
+    text-decoration: none;
+}
+
+.wolve-member-name {
+    font-size: 1.25em;
+    font-weight: bold;
+    margin-bottom: 2px;
+    color: var(--card-text, #2d3748);
+}
+
+.wolve-member-points {
+    font-size: 1.1em;
+    margin-bottom: 2px;
+    color: var(--card-text, #2d3748);
+}
+
+.wolve-member-next-tier {
+    font-size: 0.9em;
+    margin-bottom: 2px;
+    color: var(--card-text-secondary, #718096);
+}
+
+.wolve-member-remaining {
+    font-size: 0.9em;
+    margin-bottom: 8px;
+    color: var(--card-text-secondary, #718096);
+}
+
+/* Member Progress Bar */
+.wolve-member-progress-container {
+    margin-top: 15px;
+    width: 100%;
+}
+
+.wolve-member-progress-bar {
+    width: 100%;
+    height: 20px;
+    border-radius: 10px;
+    background-color: var(--progress-bg, #e0e0e0);
+    overflow: hidden;
+    position: relative;
+}
+
+.wolve-member-progress-fill {
+    height: 100%;
+    border-radius: 10px;
+    background-color: var(--progress-fill, #3de2c0);
+    transition: width 0.3s ease;
+}
+
+/* Checkout prompt message */
+.wolve-member-checkout-prompt {
+    font-size: 0.85em;
+    color: var(--card-text-secondary, #718096);
+    margin-top: 15px;
+    padding-top: 12px;
+    border-top: 1px solid var(--card-border, #e2e8f0);
+}
+
+/* Responsive member card */
+@media (max-width: 768px) {
+    .wolve-member-card {
+        padding: 15px 18px;
+    }
+
+    .wolve-member-name {
+        font-size: 1.15em;
+    }
+
+    .wolve-member-points {
+        font-size: 1em;
+    }
+
+    .wolve-member-progress-bar {
+        height: 16px;
+    }
+}
+
+/* Keep old tier-box styles for backwards compatibility */
 .wolve-tier-box {
     display: flex;
     align-items: center;
@@ -197,4 +353,198 @@
 
   /* optional label */
   .expired-label{ color:#ff8b8b; font-weight:600; }
-  
+
+/* =============================================
+   COUPONS SECTION STYLES
+   ============================================= */
+
+/* Main section container */
+.wolve-coupons-section {
+    margin-top: 20px;
+}
+
+/* Section header */
+.wolve-coupons-header {
+    padding: 15px 0;
+}
+
+.wolve-coupons-label {
+    font-weight: 600;
+    font-size: 1.1em;
+    color: var(--card-text, #2d3748);
+}
+
+/* Coupon list container */
+.wolve-coupons-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* "Show all" expandable section */
+.wolve-coupons-more {
+    margin-top: 12px;
+}
+
+.wolve-coupons-show-all {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 20px;
+    background-color: var(--card-bg, #ffffff);
+    border: 2px solid var(--card-border, #e2e8f0);
+    border-radius: 8px;
+    cursor: pointer;
+    list-style: none;
+    font-weight: 600;
+    font-size: 0.95em;
+    color: var(--card-text-secondary, #718096);
+    transition: all 0.2s ease;
+}
+
+.wolve-coupons-show-all::-webkit-details-marker {
+    display: none;
+}
+
+.wolve-coupons-show-all:hover {
+    border-color: var(--coupon-accent, #3de2c0);
+    color: var(--card-text, #2d3748);
+}
+
+.wolve-coupons-more[open] .wolve-coupons-show-all {
+    border-color: var(--coupon-accent, #3de2c0);
+    color: var(--card-text, #2d3748);
+}
+
+/* Chevron icon for show all button */
+.wolve-coupons-chevron {
+    width: 16px;
+    height: 16px;
+    position: relative;
+    flex-shrink: 0;
+}
+
+.wolve-coupons-chevron::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translate(-50%, -70%) rotate(45deg);
+    transition: transform 0.2s ease;
+}
+
+.wolve-coupons-more[open] .wolve-coupons-chevron::before {
+    transform: translate(-50%, -30%) rotate(-135deg);
+}
+
+/* Hidden coupons container */
+.wolve-coupons-hidden {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+/* Individual coupon item - card style */
+.wolve-coupon-item {
+    padding: 15px 18px;
+    background-color: var(--card-bg, #ffffff);
+    border: 2px solid var(--card-border, #e2e8f0);
+    border-radius: 8px;
+    border-left: 4px solid var(--coupon-accent, #3de2c0);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.wolve-coupon-item:hover {
+    border-color: var(--coupon-accent, #3de2c0);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+/* Expired coupon styling */
+.wolve-coupon-item.expired {
+    opacity: 0.5;
+    border-left-color: var(--card-border, #e2e8f0);
+}
+
+/* Coupon header row */
+.wolve-coupon-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.wolve-coupon-title {
+    flex: 1;
+    font-weight: 600;
+    font-size: 1em;
+    color: var(--card-text, #2d3748);
+}
+
+.wolve-coupon-amount {
+    font-weight: 700;
+    font-size: 0.95em;
+    color: var(--coupon-accent, #3de2c0);
+    padding: 3px 10px;
+    background: var(--coupon-accent-bg, rgba(61, 226, 192, 0.15));
+    border-radius: 4px;
+}
+
+.wolve-coupon-status.expired {
+    font-size: 0.75em;
+    font-weight: 600;
+    color: #ff8b8b;
+    padding: 3px 8px;
+    background: rgba(255, 139, 139, 0.1);
+    border-radius: 4px;
+}
+
+/* Coupon description */
+.wolve-coupon-description {
+    margin: 8px 0 0 0;
+    font-size: 0.85em;
+    color: var(--card-text-secondary, #718096);
+    line-height: 1.4;
+}
+
+/* Hover effect on trigger */
+.wolve-coupons-dropdown:not([open]):hover {
+    border-color: var(--card-text-secondary, #718096);
+}
+
+/* Mobile responsive */
+@media (max-width: 768px) {
+    .wolve-coupons-header {
+        padding: 12px 0;
+    }
+
+    .wolve-coupons-label {
+        font-size: 1em;
+    }
+
+    .wolve-coupons-list {
+        gap: 10px;
+    }
+
+    .wolve-coupon-item {
+        padding: 12px 14px;
+    }
+
+    .wolve-coupon-title {
+        font-size: 0.95em;
+    }
+
+    .wolve-coupon-amount {
+        font-size: 0.85em;
+        padding: 2px 8px;
+    }
+
+    .wolve-coupons-show-all {
+        padding: 10px 16px;
+        font-size: 0.9em;
+    }
+}
