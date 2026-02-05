@@ -1,14 +1,14 @@
 === Wolve Loyalty ===
-Contributors: josephnimoson,
+Contributors: josephnimoson
 Tags: loyalty, rewards, customer-engagement
 Requires at least: 1.0.0
 Tested up to: 6.9.1
-Stable tag: 1.5.0
+Stable tag: 1.5.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 == Short Description ==
-Enhance customer engagement and retention with Wolve Loyalty. Reward shoppers with points, discounts, and exclusive offers. Enjoy seamless WooCommerce integration and in-depth analytics to drive repeat business and growth in sales.
+Losing customers without understanding why? Use Wolve to win customers back. Loyalty and Retention solution.
 
 == Description ==
 Wolve is a loyalty platform plugin designed to help you easily reward your customers through an intuitive loyalty program. Enhance customer engagement and encourage repeat business by providing points, discounts, and exclusive offers.
