@@ -4,7 +4,8 @@ if (!defined('ABSPATH')) exit;
 class Wolve_Loyalty_Signup_Form {
     
     private $default_fields = [
-        'phone_number' => ['label' => 'Phone Number', 'required' => true, 'type' => 'tel', 'placeholder' => '+47 123 45 678'],
+        'country_code' => ['label' => 'Country Code', 'required' => false, 'type' => 'country_code_select', 'placeholder' => 'Select'],
+        'phone_number' => ['label' => 'Phone Number', 'required' => false, 'type' => 'tel', 'placeholder' => '123 45 678'],
         'email' => ['label' => 'Email Address', 'required' => false, 'type' => 'email', 'placeholder' => 'your@email.com'],
         'first_name' => ['label' => 'First Name', 'required' => false, 'type' => 'text', 'placeholder' => ''],
         'last_name' => ['label' => 'Last Name', 'required' => false, 'type' => 'text', 'placeholder' => ''],
@@ -18,13 +19,70 @@ class Wolve_Loyalty_Signup_Form {
         add_shortcode('wolve_loyalty_signup', [$this, 'render_signup_shortcode']);
         add_action('wp_ajax_wolve_signup_member', [$this, 'handle_ajax_signup']);
         add_action('wp_ajax_nopriv_wolve_signup_member', [$this, 'handle_ajax_signup']);
+        add_action('wp_ajax_wolve_set_member_password', [$this, 'handle_set_password']);
+        add_action('wp_ajax_nopriv_wolve_set_member_password', [$this, 'handle_set_password']);
+        add_action('init', [$this, 'handle_login_token']);
+    }
+
+    /**
+     * Enqueue CSS and JS assets for the signup form
+     */
+    private function enqueue_assets() {
+        $base = plugin_dir_url(__FILE__);
+
+        // Enqueue CSS
+        wp_enqueue_style(
+            'wolve-signup-form-styles',
+            $base . 'signup-form.css',
+            [],
+            '1.0.0'
+        );
+
+        // Enqueue JavaScript
+        wp_enqueue_script(
+            'wolve-signup-form-script',
+            $base . 'signup-form.js',
+            ['jquery'],
+            '1.0.0',
+            true
+        );
+
+        // Localize script for AJAX
+        wp_localize_script('wolve-signup-form-script', 'wolve_signup_ajax', [
+            'ajax_url' => admin_url('admin-ajax.php'),
+            'nonce' => wp_create_nonce('wolve_signup_nonce')
+        ]);
     }
 
     public function render_signup_shortcode($atts) {
+        // Check if user is already a Wolve loyalty member
+        if (is_user_logged_in()) {
+            $current_user = wp_get_current_user();
+            $is_loyalty_member = get_user_meta($current_user->ID, 'wolve_loyalty_member', true);
+
+            // Only hide form if they're actually a loyalty member
+            if ($is_loyalty_member) {
+                ob_start();
+                ?>
+                <div class="wolve-loyalty-signup-form-container">
+                    <div class="wolve-already-member-notice" style="padding: 20px; background: #f0f9f0; border: 1px solid #4CAF50; border-radius: 8px; text-align: center;">
+                        <p style="margin: 0; color: #2e7d32; font-size: 16px;">
+                            ✓ <?php echo sprintf(__('%s!', 'wolve-loyalty'), esc_html($current_user->display_name ?: $current_user->user_login)); ?>
+                        </p>
+                    </div>
+                </div>
+                <?php
+                return ob_get_clean();
+            }
+        }
+
+        // Enqueue scripts and styles when shortcode is actually rendered
+        $this->enqueue_assets();
+
         // Get default settings from admin
         $admin_defaults = get_option('wolve_loyalty_signup_defaults', [
-            'show_fields' => 'phone_number,email,first_name,last_name',
-            'required_fields' => 'phone_number',
+            'show_fields' => 'country_code,phone_number,email,first_name,last_name',
+            'required_fields' => 'country_code,phone_number',
             'button_text' => __('Bli medlem', 'wolve-loyalty'),
             'success_message' => __('Takk for at du ble medlem i vår kundeklubb!', 'wolve-loyalty'),
             'form_title' => __('Bli med i vår kundeklubb', 'wolve-loyalty'),
@@ -53,11 +111,33 @@ class Wolve_Loyalty_Signup_Form {
         $current_user = wp_get_current_user();
         $prefill_data = [];
         if ($current_user->ID) {
+            $stored_phone = get_user_meta($current_user->ID, 'wolve_loyalty_phone', true);
+            $country_code = '+1'; // Default
+            $local_number = $stored_phone;
+
+            // Extract country code from stored phone if it starts with +
+            if (!empty($stored_phone) && strpos($stored_phone, '+') === 0) {
+                require_once plugin_dir_path(__FILE__) . 'countries-list.php';
+                $calling_codes = array_keys(wolve_get_country_calling_codes());
+                // Sort by length descending to match longer codes first
+                usort($calling_codes, function($a, $b) {
+                    return strlen($b) - strlen($a);
+                });
+                foreach ($calling_codes as $code) {
+                    if (strpos($stored_phone, $code) === 0) {
+                        $country_code = $code;
+                        $local_number = trim(substr($stored_phone, strlen($code)));
+                        break;
+                    }
+                }
+            }
+
             $prefill_data = [
                 'email' => $current_user->user_email,
                 'first_name' => get_user_meta($current_user->ID, 'first_name', true) ?: $current_user->first_name,
                 'last_name' => get_user_meta($current_user->ID, 'last_name', true) ?: $current_user->last_name,
-                'phone_number' => get_user_meta($current_user->ID, 'billing_phone', true),
+                'country_code' => $country_code,
+                'phone_number' => $local_number,
                 'address' => get_user_meta($current_user->ID, 'billing_address_1', true),
                 'city' => get_user_meta($current_user->ID, 'billing_city', true),
                 'postal_code' => get_user_meta($current_user->ID, 'billing_postcode', true),
@@ -99,13 +179,23 @@ class Wolve_Loyalty_Signup_Form {
                     <div class="wolve-form-field wolve-field-<?php echo esc_attr($field_name); ?>">
                         <?php if ($field_config['type'] === 'checkbox'): ?>
                             <label class="wolve-checkbox-label">
-                                <input type="checkbox" 
-                                       name="<?php echo esc_attr($field_name); ?>" 
+                                <input type="checkbox"
+                                       name="<?php echo esc_attr($field_name); ?>"
                                        id="<?php echo esc_attr($field_name); ?>"
                                        value="1"
                                        <?php checked($field_value, '1'); ?>>
                                 <span><?php echo esc_html($field_config['label']); ?></span>
                             </label>
+                        <?php elseif ($field_config['type'] === 'country_code_select'): ?>
+                            <label for="<?php echo esc_attr($field_name); ?>">
+                                <?php echo esc_html($field_config['label']); ?>
+                                <?php if ($is_required): ?><span class="required">*</span><?php endif; ?>
+                            </label>
+                            <select name="<?php echo esc_attr($field_name); ?>"
+                                    id="<?php echo esc_attr($field_name); ?>"
+                                    <?php if ($is_required): ?>required<?php endif; ?>>
+                                <?php echo $this->get_country_code_options($field_value ?: '+1'); ?>
+                            </select>
                         <?php elseif ($field_config['type'] === 'select'): ?>
                             <label for="<?php echo esc_attr($field_name); ?>">
                                 <?php echo esc_html($field_config['label']); ?>
@@ -187,6 +277,24 @@ class Wolve_Loyalty_Signup_Form {
         return $options;
     }
 
+    private function get_country_code_options($selected = '+1') {
+        // Load country calling codes from separate file
+        require_once plugin_dir_path(__FILE__) . 'countries-list.php';
+        $calling_codes = wolve_get_country_calling_codes();
+
+        $options = '';
+        foreach ($calling_codes as $code => $data) {
+            $display = $data[0] . ' ' . $data[1];
+            $options .= sprintf(
+                '<option value="%s" %s>%s</option>',
+                esc_attr($code),
+                selected($selected, $code, false),
+                esc_html($display)
+            );
+        }
+        return $options;
+    }
+
     public function handle_ajax_signup() {
         // Prevent duplicate processing - check if response already sent
         if (defined('WOLVE_SIGNUP_PROCESSED')) {
@@ -208,6 +316,12 @@ class Wolve_Loyalty_Signup_Form {
         // Prepare member data
         $member_data = [];
 
+        // Get country code first (needed for phone number combination)
+        $country_code = isset($_POST['country_code']) ? sanitize_text_field(wp_unslash($_POST['country_code'])) : '+1';
+        if (strpos($country_code, '+') !== 0) {
+            $country_code = '+' . $country_code;
+        }
+
         // Process each visible field
         foreach ($visible_fields as $field) {
             $field = trim($field);
@@ -216,13 +330,17 @@ class Wolve_Loyalty_Signup_Form {
 
                 // Map form fields to API fields
                 switch ($field) {
+                    case 'country_code':
+                        // Already handled above
+                        break;
                     case 'phone_number':
-                        // Ensure phone number has + prefix
+                        // Combine country code with local number
                         if (!empty($value)) {
-                            if (strpos($value, '+') !== 0) {
-                                $value = '+' . $value;
-                            }
-                            $member_data['phone_number'] = $value;
+                            // Remove all non-numeric characters
+                            $value = preg_replace('/[^0-9]/', '', $value);
+                            // Remove leading zeros
+                            $value = ltrim($value, '0');
+                            $member_data['phone_number'] = $country_code . $value;
                         }
                         break;
                     case 'email':
@@ -250,9 +368,9 @@ class Wolve_Loyalty_Signup_Form {
             }
         }
 
-        // Validate required phone number
-        if (empty($member_data['phone_number'])) {
-            wp_send_json_error(['message' => __('Phone number is required.', 'wolve-loyalty')]);
+        // Validate that at least phone or email is provided
+        if (empty($member_data['phone_number']) && empty($member_data['email'])) {
+            wp_send_json_error(['message' => __('Either phone number or email is required.', 'wolve-loyalty')]);
             return;
         }
 
@@ -272,7 +390,9 @@ class Wolve_Loyalty_Signup_Form {
             $member_data['external_id'] = strval($user_id); // Just the ID as string, no prefix
 
             // Update user meta with form data
-            update_user_meta($user_id, 'billing_phone', $member_data['phone_number']);
+            if (!empty($member_data['phone_number'])) {
+                update_user_meta($user_id, 'wolve_loyalty_phone', $member_data['phone_number']);
+            }
             if (!empty($member_data['email'])) {
                 update_user_meta($user_id, 'billing_email', $member_data['email']);
             }
@@ -287,119 +407,130 @@ class Wolve_Loyalty_Signup_Form {
         } else {
             // User is not logged in, create WordPress user
 
-            // Check if user already exists with this phone
-            $existing_users = get_users([
-                'meta_key' => 'billing_phone',
-                'meta_value' => $member_data['phone_number'],
-                'number' => 1
-            ]);
+            // Check if user already exists with this phone (if phone provided)
+            if (!empty($member_data['phone_number'])) {
+                $existing_users = get_users([
+                    'meta_key' => 'wolve_loyalty_phone',
+                    'meta_value' => $member_data['phone_number'],
+                    'number' => 1
+                ]);
 
-            if (!empty($existing_users)) {
-                // User exists with this phone, log them in
-                $user_id = $existing_users[0]->ID;
-                $user_created = false;
-                error_log('Wolve Loyalty: Existing user found with phone ' . $member_data['phone_number'] . ', ID: ' . $user_id);
-            } else {
-                // Check if user exists with this email
-                if (!empty($member_data['email'])) {
-                    $existing_user = get_user_by('email', $member_data['email']);
-                    if ($existing_user) {
-                        $user_id = $existing_user->ID;
-                        $user_created = false;
-                        // Update their phone number
-                        update_user_meta($user_id, 'billing_phone', $member_data['phone_number']);
-                        error_log('Wolve Loyalty: Existing user found with email ' . $member_data['email'] . ', ID: ' . $user_id);
+                if (!empty($existing_users)) {
+                    // User exists with this phone
+                    $user_id = $existing_users[0]->ID;
+                    $user_created = false;
+                    error_log('Wolve Loyalty: Existing user found with phone ' . $member_data['phone_number'] . ', ID: ' . $user_id);
+                }
+            }
+
+            // If no user found by phone, check by email
+            if (!$user_id && !empty($member_data['email'])) {
+                $existing_user = get_user_by('email', $member_data['email']);
+                if ($existing_user) {
+                    $user_id = $existing_user->ID;
+                    $user_created = false;
+                    // Update their phone number if provided
+                    if (!empty($member_data['phone_number'])) {
+                        update_user_meta($user_id, 'wolve_loyalty_phone', $member_data['phone_number']);
                     }
+                    error_log('Wolve Loyalty: Existing user found with email ' . $member_data['email'] . ', ID: ' . $user_id);
+                }
+            }
+
+            // If no existing user found, create new one
+            if (!$user_id) {
+                // Generate username - prefer email, fallback to phone
+                if (!empty($member_data['email'])) {
+                    $username = sanitize_user($member_data['email']);
+                    $user_email = $member_data['email'];
+                } else if (!empty($member_data['phone_number'])) {
+                    // Use phone number for username if no email
+                    $username = 'user_' . preg_replace('/[^0-9]/', '', $member_data['phone_number']);
+                    $user_email = $username . '@pending.loyalty';
+                } else {
+                    // Should not reach here due to earlier validation
+                    wp_send_json_error(['message' => __('Either phone number or email is required.', 'wolve-loyalty')]);
+                    return;
                 }
 
-                // If no existing user found, create new one
-                if (!$user_id) {
-                    // Generate username
+                // Ensure username is unique
+                if (username_exists($username)) {
+                    $username = $username . '_' . time();
+                }
+
+                // Create WordPress user
+                $random_password = wp_generate_password(12, false);
+
+                // Set flag to prevent automatic member creation via hooks
+                add_filter('wolve_skip_auto_member_creation', '__return_true');
+
+                $user_id = wp_create_user($username, $random_password, $user_email);
+
+                if (!is_wp_error($user_id)) {
+                    $user_created = true;
+
+                    // Update user information
+                    $user_update = [
+                        'ID' => $user_id
+                    ];
+
+                    if (!empty($member_data['first_name'])) {
+                        $user_update['first_name'] = $member_data['first_name'];
+                        $user_update['nickname'] = $member_data['first_name'];
+                    }
+                    if (!empty($member_data['last_name'])) {
+                        $user_update['last_name'] = $member_data['last_name'];
+                    }
+                    if (!empty($member_data['first_name']) || !empty($member_data['last_name'])) {
+                        $user_update['display_name'] = trim($member_data['first_name'] . ' ' . $member_data['last_name']);
+                    }
+
+                    wp_update_user($user_update);
+
+                    // Store all user meta
+                    if (!empty($member_data['phone_number'])) {
+                        update_user_meta($user_id, 'wolve_loyalty_phone', $member_data['phone_number']);
+                    }
                     if (!empty($member_data['email'])) {
-                        $username = sanitize_user($member_data['email']);
-                        $user_email = $member_data['email'];
-                    } else {
-                        // Use phone number for username if no email
-                        $username = 'user_' . preg_replace('/[^0-9]/', '', $member_data['phone_number']);
-                        $user_email = $username . '@pending.loyalty';
+                        update_user_meta($user_id, 'billing_email', $member_data['email']);
+                    }
+                    if (!empty($member_data['first_name'])) {
+                        update_user_meta($user_id, 'billing_first_name', $member_data['first_name']);
+                    }
+                    if (!empty($member_data['last_name'])) {
+                        update_user_meta($user_id, 'billing_last_name', $member_data['last_name']);
+                    }
+                    if (!empty($member_data['address'])) {
+                        update_user_meta($user_id, 'billing_address_1', $member_data['address']);
+                    }
+                    if (!empty($member_data['city'])) {
+                        update_user_meta($user_id, 'billing_city', $member_data['city']);
+                    }
+                    if (!empty($member_data['postal_code'])) {
+                        update_user_meta($user_id, 'billing_postcode', $member_data['postal_code']);
+                    }
+                    if (!empty($member_data['country'])) {
+                        update_user_meta($user_id, 'billing_country', $member_data['country']);
                     }
 
-                    // Ensure username is unique
-                    if (username_exists($username)) {
-                        $username = $username . '_' . time();
-                    }
-
-                    // Create WordPress user
-                    $random_password = wp_generate_password(12, false);
-
-                    // Set flag to prevent automatic member creation via hooks
-                    add_filter('wolve_skip_auto_member_creation', '__return_true');
-
-                    $user_id = wp_create_user($username, $random_password, $user_email);
-
-                    if (!is_wp_error($user_id)) {
-                        $user_created = true;
-
-                        // Update user information
-                        $user_update = [
-                            'ID' => $user_id
-                        ];
-
-                        if (!empty($member_data['first_name'])) {
-                            $user_update['first_name'] = $member_data['first_name'];
-                            $user_update['nickname'] = $member_data['first_name'];
-                        }
-                        if (!empty($member_data['last_name'])) {
-                            $user_update['last_name'] = $member_data['last_name'];
-                        }
-                        if (!empty($member_data['first_name']) || !empty($member_data['last_name'])) {
-                            $user_update['display_name'] = trim($member_data['first_name'] . ' ' . $member_data['last_name']);
-                        }
-
-                        wp_update_user($user_update);
-
-                        // Store all user meta
-                        update_user_meta($user_id, 'billing_phone', $member_data['phone_number']);
-                        if (!empty($member_data['email'])) {
-                            update_user_meta($user_id, 'billing_email', $member_data['email']);
-                        }
-                        if (!empty($member_data['first_name'])) {
-                            update_user_meta($user_id, 'billing_first_name', $member_data['first_name']);
-                        }
-                        if (!empty($member_data['last_name'])) {
-                            update_user_meta($user_id, 'billing_last_name', $member_data['last_name']);
-                        }
-                        if (!empty($member_data['address'])) {
-                            update_user_meta($user_id, 'billing_address_1', $member_data['address']);
-                        }
-                        if (!empty($member_data['city'])) {
-                            update_user_meta($user_id, 'billing_city', $member_data['city']);
-                        }
-                        if (!empty($member_data['postal_code'])) {
-                            update_user_meta($user_id, 'billing_postcode', $member_data['postal_code']);
-                        }
-                        if (!empty($member_data['country'])) {
-                            update_user_meta($user_id, 'billing_country', $member_data['country']);
-                        }
-
-                        error_log('Wolve Loyalty: Created WordPress user with ID ' . $user_id . ' for phone ' . $member_data['phone_number']);
-                    } else {
-                        error_log('Wolve Loyalty: Failed to create WordPress user - ' . $user_id->get_error_message());
-                        wp_send_json_error(['message' => __('Failed to create user account. Please try again.', 'wolve-loyalty')]);
-                        return;
-                    }
+                    $identifier = !empty($member_data['phone_number']) ? $member_data['phone_number'] : $member_data['email'];
+                    error_log('Wolve Loyalty: Created WordPress user with ID ' . $user_id . ' for ' . $identifier);
+                } else {
+                    error_log('Wolve Loyalty: Failed to create WordPress user - ' . $user_id->get_error_message());
+                    wp_send_json_error(['message' => __('Failed to create user account. Please try again.', 'wolve-loyalty')]);
+                    return;
                 }
             }
 
             // Set external_id for API
             $member_data['external_id'] = strval($user_id); // Just the ID as string, no prefix
 
-            // Generate login token for auto-login
+            // Generate password token for password step
             if ($user_id && !is_wp_error($user_id)) {
-                // Create a secure login token
-                $login_token = wp_generate_password(32, false);
-                set_transient('vipps_login_' . $login_token, $user_id, 60); // Valid for 60 seconds
-                error_log('Wolve Loyalty: Created login token for user ' . $user_id);
+                // Create a secure password token (5 minute expiry for password step)
+                $password_token = wp_generate_password(32, false);
+                set_transient('wolve_password_' . $password_token, $user_id, 300);
+                error_log('Wolve Loyalty: Created password token for user ' . $user_id);
             }
         }
 
@@ -411,6 +542,11 @@ class Wolve_Loyalty_Signup_Form {
         remove_filter('wolve_skip_auto_member_creation', '__return_true');
 
         if ($result !== false) {
+            // Mark user as a loyalty member
+            if ($user_id) {
+                update_user_meta($user_id, 'wolve_loyalty_member', true);
+            }
+
             // Check if member already exists
             $is_existing = isset($result['alreadyExists']) && $result['alreadyExists'] === true;
 
@@ -431,12 +567,13 @@ class Wolve_Loyalty_Signup_Form {
                 // Log existing member
                 error_log('Wolve Loyalty: Member already exists - ' . $member_data['phone_number']);
             } else {
-                // New member created successfully
+                // New member created successfully - needs password step
                 $response = [
                     'success' => true,
                     'message' => isset($_POST['success_message']) ? sanitize_text_field($_POST['success_message']) : __('Successfully joined the loyalty program!', 'wolve-loyalty'),
                     'redirect_url' => isset($_POST['redirect_url']) ? esc_url_raw($_POST['redirect_url']) : '',
-                    'login_token' => $login_token,
+                    'needs_password' => $user_created, // Only new users need to set password
+                    'password_token' => $user_created ? $password_token : null,
                     'status' => 'new_member',
                     'first_name' => isset($member_data['first_name']) ? $member_data['first_name'] : ''
                 ];
@@ -455,6 +592,89 @@ class Wolve_Loyalty_Signup_Form {
 
             error_log('Wolve Loyalty: Failed to create member - ' . print_r($member_data, true));
             wp_send_json_error(['message' => __('Failed to join loyalty program. Please try again or contact support.', 'wolve-loyalty')]);
+        }
+    }
+
+    /**
+     * Handle password setting after signup
+     */
+    public function handle_set_password() {
+        // Verify nonce
+        if (!isset($_POST['nonce']) || !wp_verify_nonce($_POST['nonce'], 'wolve_signup_nonce')) {
+            wp_send_json_error(['message' => __('Security verification failed.', 'wolve-loyalty')]);
+            return;
+        }
+
+        $token = isset($_POST['password_token']) ? sanitize_text_field($_POST['password_token']) : '';
+        $password = isset($_POST['password']) ? $_POST['password'] : ''; // Don't sanitize passwords
+
+        if (empty($token) || empty($password)) {
+            wp_send_json_error(['message' => __('Missing required fields.', 'wolve-loyalty')]);
+            return;
+        }
+
+        // Get user_id from transient
+        $user_id = get_transient('wolve_password_' . $token);
+
+        if (!$user_id) {
+            wp_send_json_error(['message' => __('Session expired. Please try signing up again.', 'wolve-loyalty')]);
+            return;
+        }
+
+        // Validate password (min 8 chars)
+        if (strlen($password) < 8) {
+            wp_send_json_error(['message' => __('Password must be at least 8 characters.', 'wolve-loyalty')]);
+            return;
+        }
+
+        // Set the password
+        wp_set_password($password, $user_id);
+
+        // Delete the password transient
+        delete_transient('wolve_password_' . $token);
+
+        // Create login token for auto-login
+        $login_token = wp_generate_password(32, false);
+        set_transient('wolve_login_' . $login_token, $user_id, 60);
+
+        error_log('Wolve Loyalty: Password set for user ' . $user_id);
+
+        wp_send_json_success([
+            'message' => __('Password set successfully!', 'wolve-loyalty'),
+            'login_token' => $login_token
+        ]);
+    }
+
+    /**
+     * Handle auto-login via token
+     */
+    public function handle_login_token() {
+        if (isset($_GET['wolve_login']) && !empty($_GET['wolve_login'])) {
+            $token = sanitize_text_field($_GET['wolve_login']);
+
+            // Get user ID from transient
+            $user_id = get_transient('wolve_login_' . $token);
+
+            if ($user_id) {
+                // Valid token found, log the user in
+                wp_set_current_user($user_id);
+                wp_set_auth_cookie($user_id, true, is_ssl());
+
+                // Delete the transient so token can't be reused
+                delete_transient('wolve_login_' . $token);
+
+                // Get user for login action
+                $user = get_user_by('id', $user_id);
+                if ($user) {
+                    do_action('wp_login', $user->user_login, $user);
+                }
+
+                error_log('Wolve Loyalty: Auto-login successful for user ' . $user_id);
+
+                // Redirect to remove token from URL
+                wp_redirect(remove_query_arg('wolve_login'));
+                exit;
+            }
         }
     }
 }

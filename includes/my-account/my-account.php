@@ -57,6 +57,11 @@ class Wolve_Loyalty_My_Account {
     $progress_bg_color = get_option('wolve_loyalty_tier_progress_bg_color', '#e0e0e0');
     $coupon_accent_color = get_option('wolve_loyalty_coupon_accent_color', '#3de2c0');
 
+    // Get stampcard color settings
+    $stamp_filled_color = get_option('wolve_loyalty_stamp_filled_color', '#5bcfde');
+    $stamp_empty_color = get_option('wolve_loyalty_stamp_empty_color', '#e0e0e0');
+    $stamp_empty_border_color = get_option('wolve_loyalty_stamp_empty_border_color', '#cccccc');
+
     // Calculate coupon accent background (15% opacity version for badge background)
     $coupon_accent_bg = $coupon_accent_color;
     if ( preg_match( '/^#([A-Fa-f0-9]{6})$/', $coupon_accent_color, $matches ) ) {
@@ -67,7 +72,7 @@ class Wolve_Loyalty_My_Account {
         $coupon_accent_bg = "rgba({$r}, {$g}, {$b}, 0.15)";
     }
 
-    $html  = '<div class="wolve-loyalty-profile" style="--card-bg: ' . esc_attr($tile_bg_color) . '; --card-border: ' . esc_attr($tile_border_color) . '; --card-text: ' . esc_attr($tile_text_color) . '; --card-text-secondary: ' . esc_attr($tile_text_secondary_color) . '; --progress-fill: ' . esc_attr($progress_color) . '; --progress-bg: ' . esc_attr($progress_bg_color) . '; --coupon-accent: ' . esc_attr($coupon_accent_color) . '; --coupon-accent-bg: ' . esc_attr($coupon_accent_bg) . ';">';
+    $html  = '<div class="wolve-loyalty-profile" style="--card-bg: ' . esc_attr($tile_bg_color) . '; --card-border: ' . esc_attr($tile_border_color) . '; --card-text: ' . esc_attr($tile_text_color) . '; --card-text-secondary: ' . esc_attr($tile_text_secondary_color) . '; --progress-fill: ' . esc_attr($progress_color) . '; --progress-bg: ' . esc_attr($progress_bg_color) . '; --coupon-accent: ' . esc_attr($coupon_accent_color) . '; --coupon-accent-bg: ' . esc_attr($coupon_accent_bg) . '; --stamp-filled: ' . esc_attr($stamp_filled_color) . '; --stamp-empty: ' . esc_attr($stamp_empty_color) . '; --stamp-empty-border: ' . esc_attr($stamp_empty_border_color) . ';">';
 
     /* ─────────────────────────  MEMBER CARD  ───────────────────────── */
     $current_user = wp_get_current_user();
@@ -175,6 +180,46 @@ class Wolve_Loyalty_My_Account {
     $html .= '<div class="wolve-member-checkout-prompt">' . esc_html( $checkout_prompt ) . '</div>';
 
     $html .= '</div>';
+
+    /* ---------------------------------------------------------------------
+     * STAMPCARD SECTION - Show member's stampcards if available
+     * -------------------------------------------------------------------*/
+    $stampcards = $rewards['stampCards'] ?? [];
+    if ( ! empty( $stampcards ) ) {
+        $stampcard_count = count( $stampcards );
+
+        $html .= '<div class="wolve-stampcard-section">';
+        $html .= '  <div class="wolve-stampcard-header">' . esc_html__( 'Stempelkort', 'wolve-loyalty' ) . ' (' . $stampcard_count . ')</div>';
+
+        foreach ( $stampcards as $stampcard ) {
+            $stamps_earned = isset( $stampcard['purchasedAmount'] ) ? intval( $stampcard['purchasedAmount'] ) : 0;
+            $stamps_required = isset( $stampcard['purchasesRequired'] ) ? intval( $stampcard['purchasesRequired'] ) : 0;
+            $available_rewards = isset( $stampcard['availableRewards'] ) ? intval( $stampcard['availableRewards'] ) : 0;
+            $title = $stampcard['title'] ?? __( 'Stempelkort', 'wolve-loyalty' );
+            $description = $stampcard['description'] ?? '';
+
+            $html .= '<div class="wolve-stampcard-card">';
+            $html .= '  <div class="wolve-stampcard-title">' . esc_html( $title ) . '</div>';
+            $html .= '  <div class="wolve-stampcard-stamps-row">';
+
+            // Render stamp circles
+            for ( $i = 0; $i < $stamps_required; $i++ ) {
+                $filled_class = $i < $stamps_earned ? ' filled' : '';
+                $html .= '    <div class="wolve-stampcard-stamp' . $filled_class . '"></div>';
+            }
+
+            $html .= '    <span class="wolve-stampcard-progress">' . esc_html( $stamps_earned . '/' . $stamps_required ) . '</span>';
+            $html .= '  </div>';
+
+            if ( ! empty( $description ) ) {
+                $html .= '  <div class="wolve-stampcard-description">' . esc_html( $description ) . '</div>';
+            }
+
+            $html .= '</div>';
+        }
+
+        $html .= '</div>';
+    }
 
     /* ---------------------------------------------------------------------
      * COUPONS SECTION - Show first 3 by default, rest behind "Show all"

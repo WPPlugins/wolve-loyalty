@@ -189,12 +189,12 @@ function wolve_loyalty_settings_page()
         
         <div style="margin: 15px 0;">
             <strong><?php esc_html_e('Minimal Form (Phone Only):', 'wolve-loyalty'); ?></strong>
-            <code style="display: block; padding: 10px; background: #fff; margin: 5px 0;">[wolve_loyalty_signup show_fields="phone_number" button_text="Quick Signup"]</code>
+            <code style="display: block; padding: 10px; background: #fff; margin: 5px 0;">[wolve_loyalty_signup show_fields="country_code,phone_number" button_text="Quick Signup"]</code>
         </div>
-        
+
         <div style="margin: 15px 0;">
             <strong><?php esc_html_e('Full Contact Form:', 'wolve-loyalty'); ?></strong>
-            <code style="display: block; padding: 10px; background: #fff; margin: 5px 0;">[wolve_loyalty_signup show_fields="phone_number,email,first_name,last_name,address,city,postal_code,country" required_fields="phone_number,email"]</code>
+            <code style="display: block; padding: 10px; background: #fff; margin: 5px 0;">[wolve_loyalty_signup show_fields="country_code,phone_number,email,first_name,last_name,address,city,postal_code,country" required_fields="country_code,phone_number,email"]</code>
         </div>
         
         <div style="margin: 15px 0;">
@@ -715,6 +715,22 @@ function wolve_loyalty_settings_page()
             : get_option('wolve_loyalty_tile_border_color', '#e2e8f0');
         update_option('wolve_loyalty_tile_border_color', $tile_border_color);
 
+        // Save stampcard color settings
+        $stamp_filled_color = isset($_POST['wolve_loyalty_stamp_filled_color']) && !empty($_POST['wolve_loyalty_stamp_filled_color'])
+            ? sanitize_hex_color(wp_unslash($_POST['wolve_loyalty_stamp_filled_color']))
+            : get_option('wolve_loyalty_stamp_filled_color', '#5bcfde');
+        update_option('wolve_loyalty_stamp_filled_color', $stamp_filled_color);
+
+        $stamp_empty_color = isset($_POST['wolve_loyalty_stamp_empty_color']) && !empty($_POST['wolve_loyalty_stamp_empty_color'])
+            ? sanitize_hex_color(wp_unslash($_POST['wolve_loyalty_stamp_empty_color']))
+            : get_option('wolve_loyalty_stamp_empty_color', '#e0e0e0');
+        update_option('wolve_loyalty_stamp_empty_color', $stamp_empty_color);
+
+        $stamp_empty_border_color = isset($_POST['wolve_loyalty_stamp_empty_border_color']) && !empty($_POST['wolve_loyalty_stamp_empty_border_color'])
+            ? sanitize_hex_color(wp_unslash($_POST['wolve_loyalty_stamp_empty_border_color']))
+            : get_option('wolve_loyalty_stamp_empty_border_color', '#cccccc');
+        update_option('wolve_loyalty_stamp_empty_border_color', $stamp_empty_border_color);
+
         // Save tier text customization settings
         if (isset($_POST['wolve_loyalty_tier_points_label'])) {
             update_option('wolve_loyalty_tier_points_label', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_tier_points_label'])));
@@ -1126,6 +1142,57 @@ function wolve_loyalty_settings_page()
                     </tr>
                     <tr>
                         <th scope="row">
+                            <?php esc_html_e('Stampcard Colors', 'wolve-loyalty'); ?>
+                        </th>
+                        <td>
+                            <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+                                <div>
+                                    <label for="wolve_loyalty_stamp_filled_color" style="display: block; margin-bottom: 5px;">
+                                        <?php esc_html_e('Filled Stamp', 'wolve-loyalty'); ?>
+                                    </label>
+                                    <input type="color"
+                                           id="wolve_loyalty_stamp_filled_color"
+                                           name="wolve_loyalty_stamp_filled_color"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_stamp_filled_color', '#5bcfde')); ?>">
+                                    <input type="text"
+                                           id="wolve_loyalty_stamp_filled_color_text"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_stamp_filled_color', '#5bcfde')); ?>"
+                                           style="width: 80px; margin-left: 5px;">
+                                </div>
+                                <div>
+                                    <label for="wolve_loyalty_stamp_empty_color" style="display: block; margin-bottom: 5px;">
+                                        <?php esc_html_e('Empty Stamp Fill', 'wolve-loyalty'); ?>
+                                    </label>
+                                    <input type="color"
+                                           id="wolve_loyalty_stamp_empty_color"
+                                           name="wolve_loyalty_stamp_empty_color"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_stamp_empty_color', '#e0e0e0')); ?>">
+                                    <input type="text"
+                                           id="wolve_loyalty_stamp_empty_color_text"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_stamp_empty_color', '#e0e0e0')); ?>"
+                                           style="width: 80px; margin-left: 5px;">
+                                </div>
+                                <div>
+                                    <label for="wolve_loyalty_stamp_empty_border_color" style="display: block; margin-bottom: 5px;">
+                                        <?php esc_html_e('Empty Stamp Border', 'wolve-loyalty'); ?>
+                                    </label>
+                                    <input type="color"
+                                           id="wolve_loyalty_stamp_empty_border_color"
+                                           name="wolve_loyalty_stamp_empty_border_color"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_stamp_empty_border_color', '#cccccc')); ?>">
+                                    <input type="text"
+                                           id="wolve_loyalty_stamp_empty_border_color_text"
+                                           value="<?php echo esc_attr(get_option('wolve_loyalty_stamp_empty_border_color', '#cccccc')); ?>"
+                                           style="width: 80px; margin-left: 5px;">
+                                </div>
+                            </div>
+                            <p class="description" style="margin-top: 10px;">
+                                <?php esc_html_e('Colors for filled stamps (with checkmark), empty stamp fill, and empty stamp border.', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
                             <?php esc_html_e('Preview', 'wolve-loyalty'); ?>
                         </th>
                         <td>
@@ -1160,6 +1227,25 @@ function wolve_loyalty_settings_page()
                                             <div id="progress-preview-fill" style="width: 75%; height: 100%; border-radius: 10px; background-color: #3de2c0; transition: all 0.3s ease;"></div>
                                         </div>
                                     </div>
+                                </div>
+                                <!-- Stampcard Preview -->
+                                <div id="stampcard-preview-card" style="padding: 20px 25px; background-color: #ffffff; border-radius: 8px; margin-top: 10px; border: 2px solid <?php echo esc_attr(get_option('wolve_loyalty_tile_border_color', '#e2e8f0')); ?>;">
+                                    <div id="stampcard-preview-title" style="font-size: 1.25em; font-weight: bold; margin-bottom: 12px; color: #2d3748;">Stempelkort</div>
+                                    <div id="stampcard-preview-stamps" style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+                                        <div class="stamp-filled" style="width: 28px; height: 28px; border: 2px solid <?php echo esc_attr(get_option('wolve_loyalty_stamp_filled_color', '#5bcfde')); ?>; border-radius: 50%; background-color: <?php echo esc_attr(get_option('wolve_loyalty_stamp_filled_color', '#5bcfde')); ?>; display: flex; align-items: center; justify-content: center;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="white"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                                        </div>
+                                        <div class="stamp-filled" style="width: 28px; height: 28px; border: 2px solid <?php echo esc_attr(get_option('wolve_loyalty_stamp_filled_color', '#5bcfde')); ?>; border-radius: 50%; background-color: <?php echo esc_attr(get_option('wolve_loyalty_stamp_filled_color', '#5bcfde')); ?>; display: flex; align-items: center; justify-content: center;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="white"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                                        </div>
+                                        <div class="stamp-filled" style="width: 28px; height: 28px; border: 2px solid <?php echo esc_attr(get_option('wolve_loyalty_stamp_filled_color', '#5bcfde')); ?>; border-radius: 50%; background-color: <?php echo esc_attr(get_option('wolve_loyalty_stamp_filled_color', '#5bcfde')); ?>; display: flex; align-items: center; justify-content: center;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="white"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                                        </div>
+                                        <div class="stamp-empty" style="width: 28px; height: 28px; border: 2px solid <?php echo esc_attr(get_option('wolve_loyalty_stamp_empty_border_color', '#cccccc')); ?>; border-radius: 50%; background-color: <?php echo esc_attr(get_option('wolve_loyalty_stamp_empty_color', '#e0e0e0')); ?>; box-sizing: border-box;"></div>
+                                        <div class="stamp-empty" style="width: 28px; height: 28px; border: 2px solid <?php echo esc_attr(get_option('wolve_loyalty_stamp_empty_border_color', '#cccccc')); ?>; border-radius: 50%; background-color: <?php echo esc_attr(get_option('wolve_loyalty_stamp_empty_color', '#e0e0e0')); ?>; box-sizing: border-box;"></div>
+                                        <span id="stampcard-preview-progress" style="font-size: 0.9em; color: #718096; margin-left: 5px;">3/5</span>
+                                    </div>
+                                    <div id="stampcard-preview-description" style="font-size: 0.9em; color: #718096;">Hver 5 stempel gir en kupong på 200 kr</div>
                                 </div>
                             </div>
                             <p class="description" style="margin-top: 10px;">
@@ -1537,6 +1623,15 @@ function wolve_loyalty_settings_page()
             $('#tier-preview-next-level').css('color', textSecondaryColor);
             $('#tier-preview-remaining').css('color', textSecondaryColor);
 
+            // Update stampcard preview
+            $('#stampcard-preview-card').css({
+                'background-color': bgColor,
+                'border-color': borderColor
+            });
+            $('#stampcard-preview-title').css('color', textColor);
+            $('#stampcard-preview-progress').css('color', textSecondaryColor);
+            $('#stampcard-preview-description').css('color', textSecondaryColor);
+
             // Update heading color
             $('#preview-benefits-heading').css('color', textColor);
         }
@@ -1609,6 +1704,53 @@ function wolve_loyalty_settings_page()
             var noRewardsText = $(this).val() || '<?php echo esc_js(__('Do not use my rewards', 'wolve-loyalty')); ?>';
             $('#tile-preview-title-selected').text(noRewardsText);
         });
+
+        // Stampcard color preview update
+        function updateStampcardPreview() {
+            var filledColor = $('#wolve_loyalty_stamp_filled_color').val();
+            var emptyColor = $('#wolve_loyalty_stamp_empty_color').val();
+            var emptyBorderColor = $('#wolve_loyalty_stamp_empty_border_color').val();
+
+            $('#stampcard-preview-stamps .stamp-filled').css({
+                'background-color': filledColor,
+                'border-color': filledColor
+            });
+            $('#stampcard-preview-stamps .stamp-empty').css({
+                'background-color': emptyColor,
+                'border-color': emptyBorderColor
+            });
+        }
+
+        // Sync stampcard color inputs
+        $('#wolve_loyalty_stamp_filled_color').on('input change', function() {
+            $('#wolve_loyalty_stamp_filled_color_text').val($(this).val());
+            updateStampcardPreview();
+        });
+        $('#wolve_loyalty_stamp_filled_color_text').on('input', function() {
+            $('#wolve_loyalty_stamp_filled_color').val($(this).val());
+            updateStampcardPreview();
+        });
+
+        $('#wolve_loyalty_stamp_empty_color').on('input change', function() {
+            $('#wolve_loyalty_stamp_empty_color_text').val($(this).val());
+            updateStampcardPreview();
+        });
+        $('#wolve_loyalty_stamp_empty_color_text').on('input', function() {
+            $('#wolve_loyalty_stamp_empty_color').val($(this).val());
+            updateStampcardPreview();
+        });
+
+        $('#wolve_loyalty_stamp_empty_border_color').on('input change', function() {
+            $('#wolve_loyalty_stamp_empty_border_color_text').val($(this).val());
+            updateStampcardPreview();
+        });
+        $('#wolve_loyalty_stamp_empty_border_color_text').on('input', function() {
+            $('#wolve_loyalty_stamp_empty_border_color').val($(this).val());
+            updateStampcardPreview();
+        });
+
+        // Initial stampcard preview update
+        updateStampcardPreview();
     });
     </script>
 
@@ -2132,28 +2274,65 @@ function wolve_loyalty_sanitize_signup_defaults($input)
     // Process show_fields array
     if ($form_submitted && isset($input['show_fields']) && is_array($input['show_fields'])) {
         // Form was submitted with fields selected
-        // Remove duplicates and ensure clean data
         $show_fields = array_unique($input['show_fields']);
+
+        // If phone_number is visible, automatically include country_code
+        if (in_array('phone_number', $show_fields) && !in_array('country_code', $show_fields)) {
+            array_unshift($show_fields, 'country_code');
+        }
+
+        // Ensure at least email is visible if phone is not (need one identifier)
+        if (!in_array('phone_number', $show_fields) && !in_array('email', $show_fields)) {
+            $show_fields[] = 'email';
+        }
+
         $sanitized['show_fields'] = implode(',', array_map('sanitize_text_field', $show_fields));
     } else if ($form_submitted) {
-        // Form was submitted but no additional fields selected (only hidden phone_number)
-        $sanitized['show_fields'] = 'phone_number';
+        // Form was submitted but no fields selected - default to email
+        $sanitized['show_fields'] = 'email';
     } else {
         // Fallback - shouldn't happen in normal flow
-        $sanitized['show_fields'] = 'phone_number';
+        $sanitized['show_fields'] = 'email';
     }
 
     // Process required_fields array
+    $show_fields_array = explode(',', $sanitized['show_fields']);
+
     if ($form_submitted && isset($input['required_fields']) && is_array($input['required_fields'])) {
-        // Form was submitted with required fields selected
         $required_fields = array_unique($input['required_fields']);
+
+        // If phone_number is visible, it must be required (add country_code too)
+        if (in_array('phone_number', $show_fields_array)) {
+            if (!in_array('phone_number', $required_fields)) {
+                $required_fields[] = 'phone_number';
+            }
+            if (!in_array('country_code', $required_fields)) {
+                array_unshift($required_fields, 'country_code');
+            }
+        }
+
+        // If email is visible, it must be required
+        if (in_array('email', $show_fields_array)) {
+            if (!in_array('email', $required_fields)) {
+                $required_fields[] = 'email';
+            }
+        }
+
         $sanitized['required_fields'] = implode(',', array_map('sanitize_text_field', $required_fields));
     } else if ($form_submitted) {
-        // Form was submitted but no additional required fields (only hidden phone_number)
-        $sanitized['required_fields'] = 'phone_number';
+        // Form was submitted - auto-require visible identifier fields
+        $auto_required = [];
+        if (in_array('phone_number', $show_fields_array)) {
+            $auto_required[] = 'country_code';
+            $auto_required[] = 'phone_number';
+        }
+        if (in_array('email', $show_fields_array)) {
+            $auto_required[] = 'email';
+        }
+        $sanitized['required_fields'] = implode(',', $auto_required);
     } else {
         // Fallback
-        $sanitized['required_fields'] = 'phone_number';
+        $sanitized['required_fields'] = '';
     }
 
     // Sanitize text fields - use existing values as fallback if not provided
@@ -2189,8 +2368,8 @@ function wolve_loyalty_sanitize_signup_defaults($input)
 function wolve_loyalty_signup_defaults_callback()
 {
     $defaults = get_option('wolve_loyalty_signup_defaults', [
-        'show_fields' => 'phone_number,email,first_name,last_name',
-        'required_fields' => 'phone_number',
+        'show_fields' => 'country_code,phone_number,email,first_name,last_name',
+        'required_fields' => 'country_code,phone_number',
         'button_text' => 'Bli medlem',
         'success_message' => 'Takk for at du ble medlem i vår kundeklubb!',
         'already_member_message' => 'Du er allerede medlem av vår kundeklubb!',
@@ -2202,7 +2381,8 @@ function wolve_loyalty_signup_defaults_callback()
     error_log('Form display - retrieved defaults: ' . print_r($defaults, true));
     
     $available_fields = [
-        'phone_number' => 'Phone Number (Always Required)',
+        'country_code' => 'Country Code',
+        'phone_number' => 'Phone Number',
         'email' => 'Email Address',
         'first_name' => 'First Name',
         'last_name' => 'Last Name',
@@ -2226,23 +2406,25 @@ function wolve_loyalty_signup_defaults_callback()
             <div style="flex: 1; min-width: 280px;">
                 <h3 style="margin-top: 0;"><?php esc_html_e('Default Visible Fields', 'wolve-loyalty'); ?></h3>
                 <p style="color: #666; font-size: 12px;">Select which fields should be visible by default in the signup form:</p>
+                <p style="color: #666; font-size: 11px; font-style: italic;">Note: Phone and email are required when visible. At least one must be shown.</p>
                 <!-- Hidden placeholder to ensure array exists in POST -->
                 <input type="hidden" name="wolve_loyalty_signup_defaults[_placeholder]" value="1">
-                <!-- Hidden field to ensure phone_number is always included -->
-                <input type="hidden" name="wolve_loyalty_signup_defaults[show_fields][]" value="phone_number">
-                <!-- Phone number is always visible -->
-                <label style="display: block; margin: 5px 0; opacity: 0.7;">
-                    <input type="checkbox" checked disabled style="margin-right: 5px;">
-                    <?php echo esc_html($available_fields['phone_number']); ?>
-                </label>
                 <?php foreach ($available_fields as $field => $label): ?>
-                    <?php if ($field === 'phone_number') continue; // Skip phone_number ?>
+                    <?php
+                    // Country code is only shown when phone is visible (handled by JS)
+                    if ($field === 'country_code') continue;
+                    $field_label = $label;
+                    if ($field === 'phone_number' || $field === 'email') {
+                        $field_label .= ' (required when visible)';
+                    }
+                    ?>
                     <label style="display: block; margin: 5px 0;">
-                        <input type="checkbox" 
-                               name="wolve_loyalty_signup_defaults[show_fields][]" 
+                        <input type="checkbox"
+                               name="wolve_loyalty_signup_defaults[show_fields][]"
                                value="<?php echo esc_attr($field); ?>"
+                               id="show_field_<?php echo esc_attr($field); ?>"
                                <?php checked(in_array($field, $show_fields)); ?>>
-                        <?php echo esc_html($label); ?>
+                        <?php echo esc_html($field_label); ?>
                     </label>
                 <?php endforeach; ?>
             </div>
@@ -2250,22 +2432,37 @@ function wolve_loyalty_signup_defaults_callback()
             <div style="flex: 1; min-width: 280px;">
                 <h3 style="margin-top: 0;"><?php esc_html_e('Default Required Fields', 'wolve-loyalty'); ?></h3>
                 <p style="color: #666; font-size: 12px;">Select which fields should be required by default:</p>
-                <!-- Hidden field to ensure phone_number is always required -->
-                <input type="hidden" name="wolve_loyalty_signup_defaults[required_fields][]" value="phone_number">
-                <!-- Phone number is always required -->
-                <label style="display: block; margin: 5px 0; opacity: 0.7;">
-                    <input type="checkbox" checked disabled style="margin-right: 5px;">
-                    <?php echo esc_html($available_fields['phone_number']); ?>
-                </label>
+                <p style="color: #666; font-size: 11px; font-style: italic;">Phone and email are automatically required when visible.</p>
                 <?php foreach ($available_fields as $field => $label): ?>
-                    <?php if ($field === 'phone_number') continue; // Skip phone_number ?>
+                    <?php
+                    // Country code requirement follows phone visibility
+                    if ($field === 'country_code') continue;
+                    // Phone number is automatically required when visible (shown as disabled checkbox)
+                    if ($field === 'phone_number'):
+                        $phone_visible = in_array('phone_number', $show_fields);
+                    ?>
+                    <label style="display: block; margin: 5px 0; opacity: 0.7;" id="required_phone_label">
+                        <input type="checkbox" checked disabled style="margin-right: 5px;">
+                        <?php echo esc_html($label); ?> (auto-required when visible)
+                        <input type="hidden" name="wolve_loyalty_signup_defaults[required_fields][]" value="phone_number" id="required_phone_hidden" <?php if (!$phone_visible) echo 'disabled'; ?>>
+                    </label>
+                    <?php elseif ($field === 'email'):
+                        $email_visible = in_array('email', $show_fields);
+                    ?>
+                    <label style="display: block; margin: 5px 0; opacity: 0.7;" id="required_email_label">
+                        <input type="checkbox" checked disabled style="margin-right: 5px;">
+                        <?php echo esc_html($label); ?> (auto-required when visible)
+                        <input type="hidden" name="wolve_loyalty_signup_defaults[required_fields][]" value="email" id="required_email_hidden" <?php if (!$email_visible) echo 'disabled'; ?>>
+                    </label>
+                    <?php else: ?>
                     <label style="display: block; margin: 5px 0;">
-                        <input type="checkbox" 
-                               name="wolve_loyalty_signup_defaults[required_fields][]" 
+                        <input type="checkbox"
+                               name="wolve_loyalty_signup_defaults[required_fields][]"
                                value="<?php echo esc_attr($field); ?>"
                                <?php checked(in_array($field, $required_fields)); ?>>
                         <?php echo esc_html($label); ?>
                     </label>
+                    <?php endif; ?>
                 <?php endforeach; ?>
             </div>
         </div>
@@ -2406,26 +2603,93 @@ function wolve_loyalty_signup_defaults_callback()
     
     <script type="text/javascript">
     jQuery(document).ready(function($) {
+        // Handle phone number visibility toggle
+        $('#show_field_phone_number').on('change', function() {
+            var phoneVisible = $(this).is(':checked');
+            var $requiredPhoneHidden = $('#required_phone_hidden');
+            var $requiredPhoneLabel = $('#required_phone_label');
+
+            if (phoneVisible) {
+                $requiredPhoneHidden.prop('disabled', false);
+                $requiredPhoneLabel.css('opacity', '0.7');
+            } else {
+                $requiredPhoneHidden.prop('disabled', true);
+                $requiredPhoneLabel.css('opacity', '0.4');
+            }
+
+            // Ensure at least email is checked if phone is unchecked
+            if (!phoneVisible && !$('#show_field_email').is(':checked')) {
+                $('#show_field_email').prop('checked', true);
+                $('#show_field_email').trigger('change');
+            }
+
+            updateShortcodePreview();
+        });
+
+        // Handle email visibility toggle
+        $('#show_field_email').on('change', function() {
+            var emailVisible = $(this).is(':checked');
+            var $requiredEmailHidden = $('#required_email_hidden');
+            var $requiredEmailLabel = $('#required_email_label');
+
+            if (emailVisible) {
+                $requiredEmailHidden.prop('disabled', false);
+                $requiredEmailLabel.css('opacity', '0.7');
+            } else {
+                $requiredEmailHidden.prop('disabled', true);
+                $requiredEmailLabel.css('opacity', '0.4');
+            }
+
+            // Ensure at least phone is checked if email is unchecked
+            if (!emailVisible && !$('#show_field_phone_number').is(':checked')) {
+                $(this).prop('checked', true);
+                alert('At least one identifier (Phone or Email) must be visible for member signup.');
+                $requiredEmailHidden.prop('disabled', false);
+                $requiredEmailLabel.css('opacity', '0.7');
+            }
+
+            updateShortcodePreview();
+        });
+
+        // Initialize visibility states on page load
+        $('#show_field_phone_number').trigger('change');
+        $('#show_field_email').trigger('change');
+
         function updateShortcodePreview() {
             var shortcode = '[wolve_loyalty_signup';
             var hasParams = false;
-            
-            // Get visible fields
+
+            // Get visible fields (add country_code if phone is visible)
             var visibleFields = [];
+            var phoneVisible = $('#show_field_phone_number').is(':checked');
+            if (phoneVisible) {
+                visibleFields.push('country_code');
+            }
             $('input[name="wolve_loyalty_signup_defaults[show_fields][]"]:checked').each(function() {
                 visibleFields.push($(this).val());
             });
-            if (visibleFields.length > 0 && visibleFields.join(',') !== 'phone_number,email,first_name,last_name') {
+            if (visibleFields.length > 0) {
                 shortcode += ' show_fields="' + visibleFields.join(',') + '"';
                 hasParams = true;
             }
-            
-            // Get required fields
+
+            // Get required fields (phone and email are auto-required when visible)
             var requiredFields = [];
-            $('input[name="wolve_loyalty_signup_defaults[required_fields][]"]:checked').each(function() {
-                requiredFields.push($(this).val());
+            if (phoneVisible) {
+                requiredFields.push('country_code');
+                requiredFields.push('phone_number');
+            }
+            var emailVisible = $('#show_field_email').is(':checked');
+            if (emailVisible) {
+                requiredFields.push('email');
+            }
+            $('input[name="wolve_loyalty_signup_defaults[required_fields][]"]:checked:not(:disabled)').each(function() {
+                var val = $(this).val();
+                if (requiredFields.indexOf(val) === -1) {
+                    requiredFields.push(val);
+                }
             });
-            if (requiredFields.length > 0 && requiredFields.join(',') !== 'phone_number') {
+            if (requiredFields.length > 0) {
                 shortcode += ' required_fields="' + requiredFields.join(',') + '"';
                 hasParams = true;
             }

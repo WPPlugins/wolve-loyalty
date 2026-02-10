@@ -242,3 +242,88 @@
     }
 }
 
+/* Stampcard Styles */
+.wolve-loyalty-stampcard {
+    padding: 20px 25px;
+    background: var(--tile-bg, #ffffff);
+    border-radius: 8px;
+    margin: 15px 0;
+    border: 2px solid var(--tile-border, #e2e8f0);
+}
+
+.wolve-loyalty-stampcard-title {
+    font-size: 1.25em;
+    font-weight: bold;
+    margin-bottom: 12px;
+    color: var(--tile-text, inherit);
+}
+
+.wolve-loyalty-stamps-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+}
+
+.wolve-loyalty-stamp {
+    width: 28px;
+    height: 28px;
+    border: 2px solid var(--stamp-empty-border, #cccccc);
+    border-radius: 50%;
+    background-color: var(--stamp-empty, #e0e0e0);
+    flex-shrink: 0;
+    box-sizing: border-box;
+}
+
+.wolve-loyalty-stamp.filled {
+    border-color: var(--stamp-filled, #5bcfde);
+    background-color: var(--stamp-filled, #5bcfde);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'/%3E%3C/svg%3E");
+    background-size: 16px;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+.wolve-loyalty-stamp-progress {
+    font-size: 0.9em;
+    color: var(--tile-text-secondary, #718096);
+    margin-left: 5px;
+}
+
+.wolve-loyalty-stampcard-description {
+    font-size: 0.9em;
+    color: var(--tile-text-secondary, inherit);
+}
+
+.wolve-loyalty-stampcard-reward {
+    font-size: 0.9em;
+    font-weight: 600;
+    color: var(--tile-accent, #5bcfde);
+    margin-top: 8px;
+}
+
+/* Stampcard Responsive */
+@media (max-width: 768px) {
+    .wolve-loyalty-stampcard {
+        padding: 15px 18px;
+    }
+
+    .wolve-loyalty-stampcard-title {
+        font-size: 1.15em;
+    }
+
+    .wolve-loyalty-stamp {
+        width: 24px;
+        height: 24px;
+    }
+
+    .wolve-loyalty-stamp.filled {
+        background-size: 14px;
+    }
+
+    .wolve-loyalty-stamps-row {
+        gap: 8px;
+    }
+}
+

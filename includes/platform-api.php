@@ -163,44 +163,72 @@ class Wolve_Loyalty_PlatformAPI
 
     public function get_loyalty_rewards()
     {
+        $email = Wolve_Loyalty_Auth::get_current_user_email();
         $phone_number = Wolve_Loyalty_Auth::get_current_user_phone_number();
-        if (empty($phone_number)) {
-            error_log('Phone number is missing.');
-            return [];
-        }
 
+        // Try email first (primary identifier)
+        if (!empty($email)) {
+            $api_url = $this->base_url . '/company/member/loyalty-rewards?email=' . rawurlencode($email);
+            error_log('Wolve: Trying email lookup: ' . $email);
 
-        if (!preg_match('/^%2b/i', $phone_number)) {
-            $phone_number = rawurlencode($phone_number);
-            // Ensure "+" is represented in lowercase – %2b instead of %2B.
-            $phone_number = preg_replace('/%2B/i', '%2b', $phone_number);
-        }
+            $response = wp_remote_get($api_url, [
+                'headers' => ['key' => $this->api_key],
+                'timeout' => 15,
+            ]);
 
-        $api_url = $this->base_url . '/company/member/loyalty-rewards?phoneNumber=' . $phone_number;
+            if (!is_wp_error($response)) {
+                $response_code = wp_remote_retrieve_response_code($response);
+                $response_body = wp_remote_retrieve_body($response);
 
-        $response = wp_remote_get($api_url, [
-            'headers' => [
-                'key' => $this->api_key,
-            ],
-            'timeout' => 15,
-        ]);
-
-        // Log the response for debugging
-        error_log('Response: ' . print_r($response, true));
-
-        if (is_wp_error($response)) {
-            error_log('Error in fetching loyalty rewards: ' . $response->get_error_message());
-            return [];
-        } else {
-            $response_code = wp_remote_retrieve_response_code($response);
-            $response_body = wp_remote_retrieve_body($response);
-
-            if ($response_code == 200) {
-                return json_decode($response_body, true);
+                if ($response_code == 200) {
+                    $result = json_decode($response_body, true);
+                    if (!empty($result) && (!empty($result['cashpoints']) || !empty($result['coupons']))) {
+                        error_log('Wolve: Email lookup successful');
+                        return $result;
+                    }
+                    error_log('Wolve: Email lookup returned empty rewards, trying phone fallback');
+                } else {
+                    error_log('Wolve: Email lookup failed with status ' . $response_code . ', trying phone fallback');
+                }
             } else {
-                return [];
+                error_log('Wolve: Email lookup error: ' . $response->get_error_message() . ', trying phone fallback');
             }
         }
+
+        // Fallback to phone (from Wolve signup only)
+        if (!empty($phone_number)) {
+            if (!preg_match('/^%2b/i', $phone_number)) {
+                $encoded_phone = rawurlencode($phone_number);
+                $encoded_phone = preg_replace('/%2B/i', '%2b', $encoded_phone);
+            } else {
+                $encoded_phone = $phone_number;
+            }
+
+            $api_url = $this->base_url . '/company/member/loyalty-rewards?phoneNumber=' . $encoded_phone;
+            error_log('Wolve: Trying phone lookup: ' . $phone_number);
+
+            $response = wp_remote_get($api_url, [
+                'headers' => ['key' => $this->api_key],
+                'timeout' => 15,
+            ]);
+
+            if (!is_wp_error($response)) {
+                $response_code = wp_remote_retrieve_response_code($response);
+                $response_body = wp_remote_retrieve_body($response);
+
+                if ($response_code == 200) {
+                    error_log('Wolve: Phone lookup successful');
+                    return json_decode($response_body, true);
+                } else {
+                    error_log('Wolve: Phone lookup failed with status ' . $response_code . ' Body: ' . $response_body);
+                }
+            } else {
+                error_log('Wolve: Phone lookup error: ' . $response->get_error_message());
+            }
+        }
+
+        error_log('Wolve: No rewards found with email or phone');
+        return [];
     }
 
     public function get_loyalty_programs() {

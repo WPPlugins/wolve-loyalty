@@ -3,44 +3,111 @@ jQuery(document).ready(function($) {
     // Form submission handler
     $('#wolve-loyalty-signup-form').on('submit', function(e) {
         e.preventDefault();
-        
+
         const $form = $(this);
         const $button = $form.find('.wolve-signup-button');
         const $buttonText = $button.find('.button-text');
         const $buttonLoader = $button.find('.button-loader');
         const $messages = $('#wolve-signup-messages');
-        
+
+        // Check if we're in password mode
+        if ($form.data('password-mode')) {
+            // Handle password submission
+            const $passwordField = $('#wolve-new-password');
+            const password = $passwordField.val();
+            const passwordToken = $form.data('password-token');
+
+            // Clear errors
+            $passwordField.removeClass('error');
+            $('#error-new-password').removeClass('show').text('');
+            $messages.hide();
+
+            // Validate password
+            if (!password || password.length < 8) {
+                $passwordField.addClass('error');
+                $('#error-new-password').text('Password must be at least 8 characters').addClass('show');
+                return false;
+            }
+
+            // Disable button and show loader
+            $button.prop('disabled', true);
+            $buttonText.hide();
+            $buttonLoader.show();
+
+            // Submit password
+            $.ajax({
+                url: wolve_signup_ajax.ajax_url,
+                type: 'POST',
+                data: {
+                    action: 'wolve_set_member_password',
+                    nonce: wolve_signup_ajax.nonce,
+                    password_token: passwordToken,
+                    password: password
+                },
+                success: function(response) {
+                    if (response.success) {
+                        // Show success message
+                        $messages.addClass('success').text(response.data.message).show();
+
+                        // Hide password step
+                        $form.find('.wolve-password-step').hide();
+                        $form.find('.wolve-form-submit').hide();
+
+                        // Redirect with login token
+                        if (response.data.login_token) {
+                            setTimeout(function() {
+                                window.location.href = window.location.href.split('?')[0] + '?wolve_login=' + response.data.login_token;
+                            }, 1000);
+                        }
+                    } else {
+                        $messages.addClass('error').text(response.data.message).show();
+                    }
+                },
+                error: function() {
+                    $messages.addClass('error').text('Connection error. Please try again.').show();
+                },
+                complete: function() {
+                    $button.prop('disabled', false);
+                    $buttonText.show();
+                    $buttonLoader.hide();
+                }
+            });
+
+            return false;
+        }
+
+        // Normal signup flow
         // Clear previous messages
         $messages.removeClass('success error').hide().text('');
-        
+
         // Clear field errors
         $('.wolve-field-error').removeClass('show').text('');
         $form.find('input, select').removeClass('error');
-        
+
         // Validate form
         if (!validateForm($form)) {
             return false;
         }
-        
+
         // Disable button and show loader
         $button.prop('disabled', true);
         $buttonText.hide();
         $buttonLoader.show();
-        
+
         // Prepare form data
         const formData = new FormData($form[0]);
         formData.append('action', 'wolve_signup_member');
         formData.append('nonce', wolve_signup_ajax.nonce);
-        
+
         // Get visible fields
         const visibleFields = $form.find('input[name="visible_fields"]').val();
-        
+
         // Convert FormData to object for AJAX
         const data = {};
         formData.forEach(function(value, key) {
             data[key] = value;
         });
-        
+
         // Send AJAX request
         $.ajax({
             url: wolve_signup_ajax.ajax_url,
@@ -48,28 +115,36 @@ jQuery(document).ready(function($) {
             data: data,
             success: function(response) {
                 if (response.success) {
-                    // Show success message
-                    $messages.addClass('success').text(response.data.message).show();
-                    
-                    // Clear form
-                    $form[0].reset();
-                    
-                    // Handle redirect if specified
-                    if (response.data.redirect_url) {
-                        setTimeout(function() {
-                            window.location.href = response.data.redirect_url;
-                        }, 1500);
+                    // Check if password step is needed
+                    if (response.data.needs_password && response.data.password_token) {
+                        // Show password step
+                        showPasswordStep($form, response.data.password_token, response.data.first_name);
+                    } else {
+                        // Show success message (existing member or no password needed)
+                        $messages.addClass('success').text(response.data.message).show();
+
+                        // Hide the form since they're now a member
+                        $form.find('.wolve-form-field').hide();
+                        $form.find('.wolve-marketing-consent').hide();
+                        $form.find('.wolve-form-submit').hide();
+
+                        // Handle redirect if specified
+                        if (response.data.redirect_url) {
+                            setTimeout(function() {
+                                window.location.href = response.data.redirect_url;
+                            }, 1500);
+                        }
+
+                        // Scroll to message
+                        $('html, body').animate({
+                            scrollTop: $messages.offset().top - 100
+                        }, 500);
                     }
-                    
-                    // Scroll to message
-                    $('html, body').animate({
-                        scrollTop: $messages.offset().top - 100
-                    }, 500);
                 } else {
                     // Show error message
                     const errorMsg = response.data.message || 'An error occurred. Please try again.';
                     $messages.addClass('error').text(errorMsg).show();
-                    
+
                     // Check for specific field errors
                     if (response.data.field_errors) {
                         $.each(response.data.field_errors, function(field, error) {
@@ -234,4 +309,50 @@ jQuery(document).ready(function($) {
         $postal.removeClass('error');
         $('#error-postal_code').removeClass('show').text('');
     });
+
+    // Show password step after successful signup
+    function showPasswordStep($form, passwordToken, firstName) {
+        const $messages = $('#wolve-signup-messages');
+        const $button = $form.find('.wolve-signup-button');
+        const $buttonText = $button.find('.button-text');
+
+        // Hide all form fields
+        $form.find('.wolve-form-field').hide();
+        $form.find('.wolve-marketing-consent').hide();
+        $messages.hide();
+
+        // Create password step HTML
+        const greeting = firstName ? firstName + ', almost' : 'Almost';
+        const passwordHtml = `
+            <div class="wolve-password-step">
+                <h3 style="margin-top: 0; margin-bottom: 10px;">${greeting} done!</h3>
+                <p style="color: #666; margin-bottom: 20px;">Create a password to secure your account.</p>
+                <div class="wolve-form-field" style="display: block;">
+                    <label for="wolve-new-password">Password <span class="required">*</span></label>
+                    <input type="password" id="wolve-new-password" name="new_password" minlength="8" required
+                           placeholder="Minimum 8 characters" style="width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px;">
+                    <span class="wolve-field-error" id="error-new-password"></span>
+                </div>
+            </div>
+        `;
+
+        // Insert password step at the beginning of the form
+        $form.prepend(passwordHtml);
+
+        // Store password token
+        $form.data('password-token', passwordToken);
+        $form.data('password-mode', true);
+
+        // Change button text
+        $buttonText.text('Complete Signup');
+
+        // Focus on password field
+        $('#wolve-new-password').focus();
+
+        // Scroll to form
+        $('html, body').animate({
+            scrollTop: $form.offset().top - 50
+        }, 300);
+    }
+
 });

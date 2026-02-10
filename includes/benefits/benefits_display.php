@@ -57,9 +57,14 @@ function wolve_loyalty_display_benefits()
     $tile_border_color = get_option('wolve_loyalty_tile_border_color', '#e2e8f0');
     $tile_text_color = get_option('wolve_loyalty_tile_text_color', '#2d3748');
     $tile_text_secondary_color = get_option('wolve_loyalty_tile_text_secondary_color', '#718096');
+
+    // Get stampcard color settings
+    $stamp_filled_color = get_option('wolve_loyalty_stamp_filled_color', '#5bcfde');
+    $stamp_empty_color = get_option('wolve_loyalty_stamp_empty_color', '#e0e0e0');
+    $stamp_empty_border_color = get_option('wolve_loyalty_stamp_empty_border_color', '#cccccc');
     ?>
 
-<div class="wolve-loyalty-benefits-container" style="--tile-bg: <?php echo esc_attr($tile_bg_color); ?>; --tile-selected-bg: <?php echo esc_attr($tile_selected_bg_color); ?>; --tile-accent: <?php echo esc_attr($tile_accent_color); ?>; --tile-border: <?php echo esc_attr($tile_border_color); ?>; --tile-text: <?php echo esc_attr($tile_text_color); ?>; --tile-text-secondary: <?php echo esc_attr($tile_text_secondary_color); ?>;">
+<div class="wolve-loyalty-benefits-container" style="--tile-bg: <?php echo esc_attr($tile_bg_color); ?>; --tile-selected-bg: <?php echo esc_attr($tile_selected_bg_color); ?>; --tile-accent: <?php echo esc_attr($tile_accent_color); ?>; --tile-border: <?php echo esc_attr($tile_border_color); ?>; --tile-text: <?php echo esc_attr($tile_text_color); ?>; --tile-text-secondary: <?php echo esc_attr($tile_text_secondary_color); ?>; --stamp-filled: <?php echo esc_attr($stamp_filled_color); ?>; --stamp-empty: <?php echo esc_attr($stamp_empty_color); ?>; --stamp-empty-border: <?php echo esc_attr($stamp_empty_border_color); ?>;">
     <h3><?php echo esc_html($benefits_heading); ?></h3>
     <label class="wolve-loyalty-benefit-item">
         <input type="radio" name="wolve_loyalty_benefit" value="0" data-wolve-loyalty-type="none"
@@ -188,6 +193,28 @@ function wolve_loyalty_display_benefits()
         <?php endif; ?>
     </div>
     <?php endif; ?>
+
+    <?php // ---------------- Stampcard display ----------------
+    if (!empty($wolve_loyalty_benefits['stampCards'])) :
+        foreach ($wolve_loyalty_benefits['stampCards'] as $stampcard) :
+            $stamps_earned = isset($stampcard['purchasedAmount']) ? intval($stampcard['purchasedAmount']) : 0;
+            $stamps_required = isset($stampcard['purchasesRequired']) ? intval($stampcard['purchasesRequired']) : 0;
+            $available_rewards = isset($stampcard['availableRewards']) ? intval($stampcard['availableRewards']) : 0;
+            ?>
+    <div class="wolve-loyalty-stampcard">
+        <div class="wolve-loyalty-stampcard-title"><?php echo esc_html($stampcard['title']); ?></div>
+        <div class="wolve-loyalty-stamps-row">
+            <?php for ($i = 0; $i < $stamps_required; $i++) : ?>
+            <div class="wolve-loyalty-stamp <?php echo $i < $stamps_earned ? 'filled' : ''; ?>"></div>
+            <?php endfor; ?>
+            <span class="wolve-loyalty-stamp-progress"><?php echo esc_html($stamps_earned . '/' . $stamps_required); ?></span>
+        </div>
+        <?php if (!empty($stampcard['description'])) : ?>
+        <div class="wolve-loyalty-stampcard-description"><?php echo esc_html($stampcard['description']); ?></div>
+        <?php endif; ?>
+    </div>
+        <?php endforeach;
+    endif; ?>
 </div>
 <?php
         return ob_get_clean();
