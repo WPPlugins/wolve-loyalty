@@ -73,32 +73,130 @@ class Wolve_Vipps_Signup_Form {
         // Check for login token in URL
         if (isset($_GET['vipps_login']) && !empty($_GET['vipps_login'])) {
             $token = sanitize_text_field($_GET['vipps_login']);
-            
+
             // Get user ID from transient
             $user_id = get_transient('vipps_login_' . $token);
-            
+
             if ($user_id) {
                 // Valid token found, log the user in
                 wp_set_current_user($user_id);
                 wp_set_auth_cookie($user_id, true, is_ssl());
-                
+
                 // Delete the transient so token can't be reused
                 delete_transient('vipps_login_' . $token);
-                
+
                 // Get user for login action
                 $user = get_user_by('id', $user_id);
                 if ($user) {
                     do_action('wp_login', $user->user_login, $user);
                 }
-                
+
+                // Cleanup: fix pending email if user still has @pending.vipps or @pending.loyalty
+                $this->cleanup_pending_email($user_id);
+
                 error_log('Wolve Loyalty: User logged in via Vipps token - User ID: ' . $user_id);
-                
+
                 // Redirect to remove token from URL
                 wp_redirect(remove_query_arg('vipps_login'));
                 exit;
             } else {
                 error_log('Wolve Loyalty: Invalid or expired Vipps login token');
             }
+        }
+    }
+
+    /**
+     * Fix @pending.vipps or @pending.loyalty emails by fetching real data from Wolve API.
+     * Called on login as a safety net for users who slipped through the cracks.
+     */
+    private function cleanup_pending_email($user_id) {
+        $user = get_userdata($user_id);
+        if (!$user) {
+            return;
+        }
+
+        $email = $user->user_email;
+        if (strpos($email, '@pending.vipps') === false && strpos($email, '@pending.loyalty') === false) {
+            return; // Email is fine, nothing to clean up
+        }
+
+        error_log('Wolve Loyalty: Detected pending email for user ' . $user_id . ': ' . $email . ', attempting cleanup');
+
+        // Get phone number to look up member in Wolve
+        $phone = get_user_meta($user_id, 'wolve_loyalty_phone', true);
+        if (empty($phone)) {
+            $phone = get_user_meta($user_id, 'billing_phone', true);
+        }
+        if (empty($phone)) {
+            error_log('Wolve Loyalty: No phone number found for user ' . $user_id . ', cannot cleanup pending email');
+            return;
+        }
+
+        // Fetch member data from Wolve API
+        $api = new Wolve_Loyalty_PlatformAPI();
+        $member_data = $api->get_member($phone);
+
+        if (!is_array($member_data) || empty($member_data['email'])) {
+            error_log('Wolve Loyalty: No email found in Wolve for phone ' . $phone . ', cannot cleanup');
+            return;
+        }
+
+        $real_email = $member_data['email'];
+
+        // Check if another WP user already has this email
+        $existing_email_user = get_user_by('email', $real_email);
+        if ($existing_email_user && $existing_email_user->ID != $user_id) {
+            error_log('Wolve Loyalty: Email ' . $real_email . ' already used by user ' . $existing_email_user->ID . ', cannot update user ' . $user_id);
+            return;
+        }
+
+        // Update user with real data
+        $update_data = [
+            'ID' => $user_id,
+            'user_email' => $real_email,
+        ];
+
+        $first_name = isset($member_data['firstName']) ? $member_data['firstName'] : '';
+        $last_name = isset($member_data['lastName']) ? $member_data['lastName'] : '';
+
+        if (!empty($first_name)) {
+            $update_data['first_name'] = $first_name;
+            $update_data['nickname'] = $first_name;
+        }
+        if (!empty($last_name)) {
+            $update_data['last_name'] = $last_name;
+        }
+        if (!empty($first_name) || !empty($last_name)) {
+            $update_data['display_name'] = trim($first_name . ' ' . $last_name);
+        }
+
+        $result = wp_update_user($update_data);
+
+        if (!is_wp_error($result)) {
+            // Update username if it's still temporary
+            global $wpdb;
+            if (strpos($user->user_login, 'user_') === 0) {
+                $wpdb->update(
+                    $wpdb->users,
+                    ['user_login' => $real_email],
+                    ['ID' => $user_id]
+                );
+            }
+
+            // Update billing meta
+            update_user_meta($user_id, 'billing_email', $real_email);
+            if (!empty($first_name)) {
+                update_user_meta($user_id, 'billing_first_name', $first_name);
+            }
+            if (!empty($last_name)) {
+                update_user_meta($user_id, 'billing_last_name', $last_name);
+            }
+
+            delete_user_meta($user_id, 'pending_vipps_verification');
+
+            error_log('Wolve Loyalty: Successfully cleaned up pending email for user ' . $user_id . ' → ' . $real_email);
+        } else {
+            error_log('Wolve Loyalty: Failed to cleanup pending email for user ' . $user_id . ': ' . $result->get_error_message());
         }
     }
 
@@ -195,16 +293,15 @@ class Wolve_Vipps_Signup_Form {
     <div class="wolve-tab-content" id="vipps-tab">
         <?php if (is_user_logged_in() && $is_member): ?>
         <?php
-                    // Get logged-in user's display name
                     $logged_in_user = wp_get_current_user();
-                    $display_name = $logged_in_user->display_name ?: $logged_in_user->first_name ?: __('Member', 'wolve-loyalty');
+                    $first_name = $logged_in_user->first_name ?: __('Member', 'wolve-loyalty');
                     ?>
         <!-- Show success state for logged-in users who are members -->
         <div class="vipps-states" style="display: block;">
             <div class="vipps-success-state" style="display: block;">
                 <div class="vipps-checkmark">✓</div>
                 <p class="vipps-greeting-text"><?php esc_html_e('Hei', 'wolve-loyalty'); ?>
-                    <?php echo esc_html($display_name); ?></p>
+                    <?php echo esc_html($first_name); ?></p>
                 <p class="vipps-benefits-text">
                     <?php esc_html_e('For å bruke eventuelle fordeler kan du gå til kassen', 'wolve-loyalty'); ?></p>
             </div>
@@ -485,11 +582,13 @@ class Wolve_Vipps_Signup_Form {
             $phone_number = '+' . $phone_number;
         }
 
-        // Step 1: Determine the WordPress user
+        // Step 1: Determine the WordPress user (if one exists already)
+        $user_id = null;
+        $user_created = false;
+
         if ($is_authenticated && $current_user_id) {
             // User is already logged in - use their existing account
             $user_id = $current_user_id;
-            $user_created = false;
 
             // Update their phone number if not already set
             $existing_phone = get_user_meta($user_id, 'billing_phone', true);
@@ -499,12 +598,7 @@ class Wolve_Vipps_Signup_Form {
 
             error_log('Wolve Loyalty: Using authenticated user ID ' . $user_id . ' for Vipps signup');
         } else {
-            // Not authenticated - create or find WordPress user
-            // Generate username from phone (remove non-digits for username)
-            $username = 'user_' . preg_replace('/[^0-9]/', '', $phone_number);
-            $temp_email = $username . '@pending.vipps';  // Temporary email until we get real one from Vipps
-
-            // Check if user already exists with this phone
+            // Not authenticated - check if a WordPress user already exists with this phone
             $existing_users = get_users([
                 'meta_key' => 'billing_phone',
                 'meta_value' => $phone_number,
@@ -513,160 +607,176 @@ class Wolve_Vipps_Signup_Form {
 
             if (!empty($existing_users)) {
                 $user_id = $existing_users[0]->ID;
-                $user_created = false;
                 error_log('Wolve Loyalty: Existing user found with phone ' . $phone_number . ', ID: ' . $user_id);
-            } else {
-                // Create new WordPress user
-                $random_password = wp_generate_password(12, false);
+            }
+            // If no existing user, we'll create one AFTER the Vipps API call succeeds
+        }
 
-                // Set flag to prevent automatic member creation via hooks
-                add_filter('wolve_skip_auto_member_creation', '__return_true');
+        // Step 2: Call Vipps API with phone number (and external_id if we have a user)
+        $api = new Wolve_Loyalty_PlatformAPI();
+        $vipps_result = $api->create_vipps_member($phone_number, $user_id);
 
-                $user_id = wp_create_user($username, $random_password, $temp_email);
+        if ($vipps_result === false) {
+            // API error (400, timeout, or other) - no WP user was created, clean failure
+            error_log('Wolve Loyalty: Failed to process Vipps registration - ' . $phone_number);
+            wp_send_json_error(['message' => __('Oisann, noe gikk galt', 'wolve-loyalty')]);
+            return;
+        }
 
-                if (!is_wp_error($user_id)) {
-                    $user_created = true;
-                    // Store phone number immediately
+        // Extract member data from API response (works for both new and existing members)
+        $status = isset($vipps_result['status']) ? $vipps_result['status'] : 'new_member';
+        $is_existing_member = ($status === 'existing_member');
+        $vipps_data = isset($vipps_result['data']) ? $vipps_result['data'] : $vipps_result;
+        $email = isset($vipps_data['email']) ? $vipps_data['email'] : '';
+        $first_name = isset($vipps_data['firstName']) ? $vipps_data['firstName'] : '';
+        $last_name = isset($vipps_data['lastName']) ? $vipps_data['lastName'] : '';
+        $vipps_phone = isset($vipps_data['phoneNumber']) ? $vipps_data['phoneNumber'] : $phone_number;
+
+        // Step 3: Create WordPress user if one doesn't exist yet
+        if (!$user_id && !$is_authenticated) {
+            // Determine email and username for new WP user
+            $wp_email = !empty($email) ? $email : 'user_' . preg_replace('/[^0-9]/', '', $phone_number) . '@pending.vipps';
+            $wp_username = !empty($email) ? $email : 'user_' . preg_replace('/[^0-9]/', '', $phone_number);
+
+            // Check if another WP user already has this email
+            if (!empty($email)) {
+                $existing_email_user = get_user_by('email', $email);
+                if ($existing_email_user) {
+                    // Use existing user with this email instead of creating a new one
+                    $user_id = $existing_email_user->ID;
+                    $user_created = true; // Treat as new for profile update and pending flag
                     update_user_meta($user_id, 'billing_phone', $phone_number);
                     update_user_meta($user_id, 'pending_vipps_verification', true);
-                    error_log('Wolve Loyalty: Created temporary WordPress user with ID ' . $user_id . ' for phone ' . $phone_number);
-                } else {
+                    error_log('Wolve Loyalty: Found existing WP user by email ' . $email . ', ID: ' . $user_id);
+                }
+            }
+
+            if (!$user_id) {
+                $random_password = wp_generate_password(12, false);
+                add_filter('wolve_skip_auto_member_creation', '__return_true');
+
+                $user_id = wp_create_user($wp_username, $random_password, $wp_email);
+
+                if (is_wp_error($user_id)) {
                     error_log('Wolve Loyalty: Failed to create WordPress user - ' . $user_id->get_error_message());
                     wp_send_json_error(['message' => __('Failed to create user account. Please try again.', 'wolve-loyalty')]);
                     return;
                 }
+
+                $user_created = true;
+                update_user_meta($user_id, 'billing_phone', $phone_number);
+                update_user_meta($user_id, 'pending_vipps_verification', true);
+                error_log('Wolve Loyalty: Created WordPress user with ID ' . $user_id . ' for phone ' . $phone_number);
             }
         }
 
-        // Step 2: Call Vipps API with phone number AND external_id
-        $api = new Wolve_Loyalty_PlatformAPI();
-        $vipps_result = $api->create_vipps_member($phone_number, $user_id);
+        // Step 4: Update WordPress user with real data
+        // Only update profile for authenticated users or newly created users — never let
+        // an unauthenticated request modify an existing user's data (prevents account tampering)
+        if ($user_id && ($is_authenticated || $user_created)) {
+            $update_data = [
+                'ID' => $user_id,
+                'first_name' => $first_name,
+                'last_name' => $last_name,
+                'nickname' => !empty($first_name) ? $first_name : '',
+                'display_name' => trim($first_name . ' ' . $last_name),
+            ];
 
-        if ($vipps_result !== false) {
-            // Check member status
-            $status = isset($vipps_result['status']) ? $vipps_result['status'] : 'new_member';
-            $is_existing_member = ($status === 'existing_member');
+            // Update email if we have a real one
+            if (!empty($email)) {
+                // Check email isn't taken by another user
+                $existing_email_user = get_user_by('email', $email);
+                if (!$existing_email_user || $existing_email_user->ID == $user_id) {
+                    $update_data['user_email'] = $email;
+                }
+            }
 
-            if (!$is_existing_member) {
-            
-            // Extract user data from Vipps API response
-            $vipps_data = isset($vipps_result['data']) ? $vipps_result['data'] : [];
-            $email = isset($vipps_data['email']) ? $vipps_data['email'] : '';
-            $first_name = isset($vipps_data['firstName']) ? $vipps_data['firstName'] : '';
-            $last_name = isset($vipps_data['lastName']) ? $vipps_data['lastName'] : '';
-            $vipps_phone = isset($vipps_data['phoneNumber']) ? $vipps_data['phoneNumber'] : $phone_number;
-            
-            // Step 3: Update WordPress user with real data from Vipps
-            if (!empty($email) && $user_id) {
-                // Update user with real email and information
-                $update_result = wp_update_user([
-                    'ID' => $user_id,
-                    'user_email' => $email,
-                    'first_name' => $first_name,
-                    'last_name' => $last_name,
-                    'nickname' => $first_name,
-                    'display_name' => trim($first_name . ' ' . $last_name)
-                ]);
-                
-                if (!is_wp_error($update_result)) {
-                    // Update username to use email if it was temporary
+            $update_result = wp_update_user($update_data);
+
+            if (!is_wp_error($update_result)) {
+                // Update username to use email if it was temporary
+                if (!empty($email)) {
                     global $wpdb;
-                    if (strpos(get_userdata($user_id)->user_login, 'user_') === 0) {
+                    $current_login = get_userdata($user_id)->user_login;
+                    if (strpos($current_login, 'user_') === 0) {
                         $wpdb->update(
                             $wpdb->users,
                             ['user_login' => $email],
                             ['ID' => $user_id]
                         );
                     }
-                    
-                    // Set billing information
+                }
+
+                // Set billing information
+                if (!empty($first_name)) {
                     update_user_meta($user_id, 'billing_first_name', $first_name);
+                }
+                if (!empty($last_name)) {
                     update_user_meta($user_id, 'billing_last_name', $last_name);
-                    update_user_meta($user_id, 'billing_phone', $vipps_phone);
+                }
+                update_user_meta($user_id, 'billing_phone', $vipps_phone);
+                if (!empty($email)) {
                     update_user_meta($user_id, 'billing_email', $email);
-                    
-                    // Set additional address information if available
-                    if (!empty($vipps_data['address'])) {
-                        // Parse address (might be multiline)
-                        $address_lines = explode("\n", $vipps_data['address']);
-                        update_user_meta($user_id, 'billing_address_1', $address_lines[0]);
-                        if (isset($address_lines[1])) {
-                            update_user_meta($user_id, 'billing_address_2', $address_lines[1]);
-                        }
-                    }
-                    if (!empty($vipps_data['postalCode'])) {
-                        update_user_meta($user_id, 'billing_postcode', $vipps_data['postalCode']);
-                    }
-                    if (!empty($vipps_data['region'])) {
-                        update_user_meta($user_id, 'billing_city', $vipps_data['region']);
-                    }
-                    if (!empty($vipps_data['country'])) {
-                        update_user_meta($user_id, 'billing_country', $vipps_data['country']);
-                    }
-                    
-                    // Remove pending verification flag
-                    delete_user_meta($user_id, 'pending_vipps_verification');
-                    
-                    error_log('Wolve Loyalty: Updated WordPress user ' . $user_id . ' with Vipps data');
-                }
-            }
-            
-            // Create login token only for non-authenticated users
-            $login_token = null;
-            if (!$is_authenticated && $user_id && !is_wp_error($user_id)) {
-                // Generate a secure login token for auto-login
-                $login_token = wp_generate_password(32, false);
-
-                // Store the user ID in a transient with the token as key
-                // Valid for 60 seconds - enough time for page reload
-                set_transient('vipps_login_' . $login_token, $user_id, 60);
-
-                error_log('Wolve Loyalty: Created login token for user ID ' . $user_id);
-            } else if ($is_authenticated) {
-                error_log('Wolve Loyalty: Skipping login token generation for already authenticated user');
-            }
-
-            // Success response - different message based on new vs existing member
-            $response = [
-                'success' => true,
-                'status' => $status,  // 'new_member' or 'existing_member'
-                'message' =>
-                     __('Registrering fullført!', 'wolve-loyalty'),  // "Registration completed!"
-                'first_name' => $first_name,
-                'user_created' => $user_created,
-                'user_id' => $user_id,
-                'login_token' => $login_token  // Send token to frontend
-            ];
-
-                error_log('Wolve Loyalty: New Vipps registration completed - Phone: ' . $phone_number . ', WP User ID: ' . $user_id);
-            
-            wp_send_json_success($response);
-            } else {
-                // Get the configured Vipps login URL, or use default WordPress login URL
-                $vipps_login_url = get_option('wolve_loyalty_vipps_login_url', '');
-                if (empty($vipps_login_url)) {
-                    $vipps_login_url = wp_login_url();
                 }
 
-                // translators: %s is the login URL
-                $message = sprintf(
-                    __('Du er allerede medlem! Trykk <a href="%s" target="_blank" rel="noopener noreferrer">HER</a> for å logge inn.', 'wolve-loyalty'),
-                    esc_url($vipps_login_url)
-                );
+                // Set additional address information if available
+                if (!empty($vipps_data['address'])) {
+                    $address_lines = explode("\n", $vipps_data['address']);
+                    update_user_meta($user_id, 'billing_address_1', $address_lines[0]);
+                    if (isset($address_lines[1])) {
+                        update_user_meta($user_id, 'billing_address_2', $address_lines[1]);
+                    }
+                }
+                if (!empty($vipps_data['postalCode'])) {
+                    update_user_meta($user_id, 'billing_postcode', $vipps_data['postalCode']);
+                }
+                if (!empty($vipps_data['region'])) {
+                    update_user_meta($user_id, 'billing_city', $vipps_data['region']);
+                }
+                if (!empty($vipps_data['country'])) {
+                    update_user_meta($user_id, 'billing_country', $vipps_data['country']);
+                }
 
-                // allow safe tags (keeps href/target/rel)
-                $message = wp_kses($message, ['a' => ['href' => true, 'target' => true, 'rel' => true]]);
-
-                wp_send_json_success([
-                    'status'  => 'existing_member',
-                    'message' => $message,
-                ]);
+                error_log('Wolve Loyalty: Updated WordPress user ' . $user_id . ' with Vipps/Wolve data');
             }
-        } else {
-            // API error (400 or other)
-            error_log('Wolve Loyalty: Failed to process Vipps registration - ' . $phone_number);
-            wp_send_json_error(['message' => __('Oisann, noe gikk galt', 'wolve-loyalty')]);
+
+            // Keep pending_vipps_verification flag — it will be cleaned up by
+            // handle_check_vipps_status() after issuing a login token (mobile app-switch recovery)
         }
+
+        // Step 5: For existing members who are NOT authenticated, do NOT auto-login.
+        // This prevents account takeover by simply entering someone's phone number.
+        // Only new members get a login token (Vipps verified their phone ownership).
+        if ($is_existing_member && !$is_authenticated) {
+            error_log('Wolve Loyalty: Existing member attempted Vipps signup without auth - Phone: ' . $phone_number . ' - login blocked');
+            wp_send_json_success([
+                'success' => true,
+                'status' => 'already_member',
+                'message' => __('Du er allerede medlem! Vennligst logg inn.', 'wolve-loyalty'),
+            ]);
+            return;
+        }
+
+        // Step 6: Create login token for non-authenticated NEW members only
+        $login_token = null;
+        if (!$is_authenticated && $user_id && !is_wp_error($user_id)) {
+            $login_token = wp_generate_password(32, false);
+            set_transient('vipps_login_' . $login_token, $user_id, 60);
+            error_log('Wolve Loyalty: Created login token for user ID ' . $user_id);
+        }
+
+        // Step 7: Send success response
+        error_log('Wolve Loyalty: Vipps registration completed - Phone: ' . $phone_number . ', WP User ID: ' . $user_id . ', Status: ' . $status);
+
+        wp_send_json_success([
+            'success' => true,
+            'status' => $status,
+            'message' => __('Registrering fullført!', 'wolve-loyalty'),
+            'first_name' => $first_name,
+            'user_created' => $user_created,
+            'user_id' => $user_id,
+            'login_token' => $login_token,
+        ]);
     }
 
     /**
@@ -722,7 +832,7 @@ class Wolve_Vipps_Signup_Form {
             $user = $existing_users[0];
             $user_id = $user->ID;
 
-            // Check if user is still pending verification (means WP hasn't been updated with Vipps data)
+            // Check if user is still pending verification (means they just signed up via Vipps)
             $is_pending = get_user_meta($user_id, 'pending_vipps_verification', true);
             if ($is_pending) {
                 // Update WordPress user with data from Wolve API
@@ -755,27 +865,35 @@ class Wolve_Vipps_Signup_Form {
                 delete_user_meta($user_id, 'pending_vipps_verification');
 
                 error_log('Wolve Loyalty: Updated pending WordPress user ' . $user_id . ' with Wolve data');
+
+                // Generate login token ONLY for pending (newly created) users
+                $login_token = wp_generate_password(32, false);
+                set_transient('vipps_login_' . $login_token, $user_id, 60);
+
+                error_log('Wolve Loyalty: Status check successful for new user ' . $user_id . ', created login token');
+
+                wp_send_json_success([
+                    'status' => 'registered',
+                    'login_token' => $login_token,
+                    'first_name' => $first_name,
+                    'user_id' => $user_id
+                ]);
+                return;
             }
+
+            // User exists but is NOT pending — they're an established member.
+            // Do NOT issue a login token (prevents auth bypass via phone number).
+            error_log('Wolve Loyalty: Status check for existing member ' . $user_id . ' - login blocked (no pending flag)');
+            wp_send_json_success([
+                'status' => 'already_member',
+                'message' => __('Du er allerede medlem! Vennligst logg inn.', 'wolve-loyalty'),
+                'first_name' => $first_name,
+            ]);
         } else {
-            // No WordPress user found - this shouldn't happen normally
-            // But we can still log them in by creating a user
+            // No WordPress user found
             error_log('Wolve Loyalty: No WordPress user found for phone ' . $phone . ', member exists in Wolve');
             wp_send_json_error(['message' => __('User account not found.', 'wolve-loyalty'), 'status' => 'wp_user_not_found']);
-            return;
         }
-
-        // Generate login token
-        $login_token = wp_generate_password(32, false);
-        set_transient('vipps_login_' . $login_token, $user_id, 60);
-
-        error_log('Wolve Loyalty: Status check successful for user ' . $user_id . ', created login token');
-
-        wp_send_json_success([
-            'status' => 'registered',
-            'login_token' => $login_token,
-            'first_name' => $first_name,
-            'user_id' => $user_id
-        ]);
     }
 
     public function localize_script() {

@@ -45,7 +45,23 @@ jQuery(document).ready(function($) {
                     phone: pending.phone
                 },
                 success: function(response) {
-                    if (response.success && response.data.status === 'registered') {
+                    if (response.success && response.data.status === 'already_member') {
+                        // Already a member — show message, no auto-login
+                        console.log('Vipps status check: already a member');
+                        sessionStorage.removeItem(PENDING_SIGNUP_KEY);
+
+                        $('.wolve-vipps-form').hide();
+                        $('.vipps-states').show();
+                        $('.vipps-loading-state').hide();
+                        $('.vipps-error-state').hide();
+                        $('.vipps-success-state').show();
+
+                        var alreadyMsg = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.already_member_text)
+                            ? wolve_vipps_translations.already_member_text
+                            : 'Du er allerede medlem!';
+                        $('.vipps-success-text').html(response.data.message || alreadyMsg);
+
+                    } else if (response.success && response.data.status === 'registered') {
                         console.log('Vipps signup completed successfully (recovered from app switch)');
 
                         // Clear pending state
@@ -218,9 +234,16 @@ jQuery(document).ready(function($) {
                     $('.vipps-success-text').html(msg);
                     
                     // Handle based on status
-                    if (response.data.status === 'existing_member') {
-                        // Member already exists - simpler flow
-                        // Optionally show greeting if we have name
+                    if (response.data.status === 'already_member') {
+                        // Existing member, not logged in — show message, no auto-login
+                        var alreadyMsg = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.already_member_text)
+                            ? wolve_vipps_translations.already_member_text
+                            : 'Du er allerede medlem!';
+                        $('.vipps-success-text').html(response.data.message || alreadyMsg);
+                        // No greeting animation, no login redirect
+
+                    } else if (response.data.status === 'existing_member') {
+                        // Existing member who IS authenticated - show greeting
                         if (response.data.first_name) {
                             setTimeout(function() {
                                 $('.vipps-success-text').fadeOut(500, function() {
@@ -231,7 +254,7 @@ jQuery(document).ready(function($) {
                                 });
                             }, 1000);
                         }
-                        
+
                     } else if (response.data.status === 'new_member') {
                         // New member - full animation flow
                         setTimeout(function() {
@@ -310,7 +333,17 @@ jQuery(document).ready(function($) {
                                     phone: pending.phone
                                 },
                                 success: function(statusResponse) {
-                                    if (statusResponse.success && statusResponse.data.status === 'registered') {
+                                    if (statusResponse.success && statusResponse.data.status === 'already_member') {
+                                        // Already a member — show message, no auto-login
+                                        sessionStorage.removeItem(PENDING_SIGNUP_KEY);
+                                        $('.vipps-loading-state').hide();
+                                        $('.vipps-error-state').hide();
+                                        $('.vipps-success-state').show();
+                                        var alreadyMsg = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.already_member_text)
+                                            ? wolve_vipps_translations.already_member_text
+                                            : 'Du er allerede medlem!';
+                                        $('.vipps-success-text').html(statusResponse.data.message || alreadyMsg);
+                                    } else if (statusResponse.success && statusResponse.data.status === 'registered') {
                                         console.log('Signup was actually successful despite error response');
 
                                         sessionStorage.removeItem(PENDING_SIGNUP_KEY);
@@ -388,7 +421,17 @@ jQuery(document).ready(function($) {
                                 phone: pending.phone
                             },
                             success: function(statusResponse) {
-                                if (statusResponse.success && statusResponse.data.status === 'registered') {
+                                if (statusResponse.success && statusResponse.data.status === 'already_member') {
+                                    // Already a member — show message, no auto-login
+                                    sessionStorage.removeItem(PENDING_SIGNUP_KEY);
+                                    $('.vipps-loading-state').hide();
+                                    $('.vipps-error-state').hide();
+                                    $('.vipps-success-state').show();
+                                    var alreadyMsg = (typeof wolve_vipps_translations !== 'undefined' && wolve_vipps_translations.already_member_text)
+                                        ? wolve_vipps_translations.already_member_text
+                                        : 'Du er allerede medlem!';
+                                    $('.vipps-success-text').html(statusResponse.data.message || alreadyMsg);
+                                } else if (statusResponse.success && statusResponse.data.status === 'registered') {
                                     console.log('Signup was actually successful despite AJAX error');
 
                                     // Clear pending state

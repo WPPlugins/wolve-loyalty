@@ -45,7 +45,7 @@ class Wolve_Loyalty_My_Account {
 
     // 4) Render structure validation
     if ( empty( $rewards ) || ( empty( $rewards['cashpoints'] ) && empty( $rewards['coupons'] ) ) ) {
-        return '<p>No rewards available at this time.</p>';
+        return '<p>' . esc_html__('Bli med i kundeklubben for å få fordeler.', 'wolve-loyalty') . '</p>';
     }
 
     // Get tile colors from benefits tab for member card

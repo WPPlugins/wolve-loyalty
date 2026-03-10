@@ -5,7 +5,7 @@
  * Author:            Wolve AI
  * Author URI:        https://wolve.ai
  * Tested up to:      6.9.1
- * Version:           1.5.2
+ * Version:           1.5.3
  * Text Domain:       wolve-loyalty
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html

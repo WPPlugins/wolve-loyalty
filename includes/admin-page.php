@@ -2362,6 +2362,8 @@ function wolve_loyalty_sanitize_signup_defaults($input)
         ? sanitize_textarea_field($input['marketing_consent_notice'])
         : (isset($existing['marketing_consent_notice']) ? $existing['marketing_consent_notice'] : 'By joining this program you accept our marketing conditions, and will receive offers on email and SMS');
 
+    $sanitized['hide_form_shadow'] = !empty($input['hide_form_shadow']) ? '1' : '';
+
     return $sanitized;
 }
 
@@ -2375,7 +2377,8 @@ function wolve_loyalty_signup_defaults_callback()
         'already_member_message' => 'Du er allerede medlem av vår kundeklubb!',
         'form_title' => 'Bli med i vår kundeklubb',
         'form_description' => '',
-        'marketing_consent_notice' => 'Ved å bli medlem aksepterer du våre markedsføringsbetingelser, og vil motta tilbud på e-post og SMS'
+        'marketing_consent_notice' => 'Ved å bli medlem aksepterer du våre markedsføringsbetingelser, og vil motta tilbud på e-post og SMS',
+        'hide_form_shadow' => ''
     ]);
     
     error_log('Form display - retrieved defaults: ' . print_r($defaults, true));
@@ -2503,8 +2506,16 @@ function wolve_loyalty_signup_defaults_callback()
                               style="width: 100%; padding: 5px;" rows="2"><?php echo esc_textarea($defaults['marketing_consent_notice']); ?></textarea>
                     <p style="color: #666; font-size: 11px; margin-top: 5px;"><?php esc_html_e('This text appears above the submit button to inform users about marketing consent.', 'wolve-loyalty'); ?></p>
                 </div>
+                <div style="margin-bottom: 15px; margin-top: 20px;">
+                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                        <input type="checkbox" name="wolve_loyalty_signup_defaults[hide_form_shadow]" value="1"
+                               <?php checked(!empty($defaults['hide_form_shadow'])); ?>>
+                        <span style="font-weight: 600;"><?php esc_html_e('Hide form shadow', 'wolve-loyalty'); ?></span>
+                    </label>
+                    <small style="color: #666;"><?php esc_html_e('Remove the box shadow around the signup form container', 'wolve-loyalty'); ?></small>
+                </div>
             </div>
-            
+
             <div style="flex: 1; min-width: 300px;">
                 <h3 style="margin-top: 0;"><?php esc_html_e('Generated Shortcode', 'wolve-loyalty'); ?></h3>
                 <p style="color: #666; font-size: 12px; margin-bottom: 10px;"><?php esc_html_e('Copy this shortcode based on your current selections:', 'wolve-loyalty'); ?></p>
@@ -2992,6 +3003,9 @@ function wolve_loyalty_output_custom_colors() {
     $gold = get_option('wolve_accent_gold','#d4af37');
     $consent_text = get_option('wolve_consent_text', '#666666');
 
+    $signup_defaults = get_option('wolve_loyalty_signup_defaults', []);
+    $hide_shadow = !empty($signup_defaults['hide_form_shadow']);
+
     echo '<style>:root{' .
         '--wolve-bg-dark:'   . esc_attr($bg)   . ';' .
         '--wolve-text-main:' . esc_attr($text) . ';' .
@@ -2999,7 +3013,13 @@ function wolve_loyalty_output_custom_colors() {
         '--wolve-accent-mint:' . esc_attr($mint) . ';' .
         '--wolve-accent-gold:' . esc_attr($gold) . ';' .
         '--wolve-consent-text:' . esc_attr($consent_text) . ';' .
-    '}</style>';
+    '}';
+
+    if ($hide_shadow) {
+        echo '.wolve-loyalty-signup-form-container,.wolve-vipps-signup-container{box-shadow:none!important;}';
+    }
+
+    echo '</style>';
 }
 add_action('wp_head', 'wolve_loyalty_output_custom_colors');
 
