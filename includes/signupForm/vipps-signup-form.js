@@ -539,10 +539,17 @@ jQuery(document).ready(function($) {
                 }
 
                 const phoneNumberVal = $phoneDisplay.val().replace(/\s+/g, '');
-                const fullPhone = countryCodeVal + phoneNumberVal;
-                $phoneHidden.val(fullPhone);
+                // Set phone_number to local number only (backend combines with country_code)
+                $phoneHidden.val(phoneNumberVal);
                 // Also update the display field's name for proper form submission
                 $phoneDisplay.attr('name', 'phone_number_display_only');
+
+                // Add country_code field for backend processing
+                if (!$form.find('input[name="country_code"]').length) {
+                    $form.append('<input type="hidden" name="country_code" value="' + countryCodeVal + '">');
+                } else {
+                    $form.find('input[name="country_code"]').val(countryCodeVal);
+                }
             }
         }
 

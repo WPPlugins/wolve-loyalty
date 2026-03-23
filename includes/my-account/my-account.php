@@ -11,8 +11,7 @@ class Wolve_Loyalty_My_Account {
     // 1) Ensure user is logged in
     if ( ! is_user_logged_in() ) {
       // Get the custom login prompt message or use default
-      $default_prompt = __('Please [login_link]log in[/login_link] to view your loyalty rewards.', 'wolve-loyalty');
-      $login_prompt = get_option('wolve_loyalty_login_prompt', $default_prompt);
+      $login_prompt = get_option('wolve_loyalty_login_prompt', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_login_prompt'));
       
       // Get the login URL - use custom URL if set, otherwise use WordPress default
       $custom_url = get_option('wolve_loyalty_login_url', '');
@@ -89,7 +88,7 @@ class Wolve_Loyalty_My_Account {
     // Get points label from settings
     $points_label = get_option('wolve_loyalty_tier_points_label', '');
     if ( empty( $points_label ) ) {
-        $points_label = __( 'Points', 'wolve-loyalty' );
+        $points_label = Wolve_Loyalty_Text_Defaults::get_default( 'wolve_loyalty_tier_points_label' );
     }
 
     $html .= '<div class="wolve-member-card">';
@@ -97,7 +96,7 @@ class Wolve_Loyalty_My_Account {
     // Get opt-out label from settings or use default
     $optout_label = get_option('wolve_loyalty_optout_label', '');
     if ( empty( $optout_label ) ) {
-        $optout_label = __( 'Avmelding', 'wolve-loyalty' );
+        $optout_label = Wolve_Loyalty_Text_Defaults::get_default( 'wolve_loyalty_optout_label' );
     }
 
     // 3-dot menu in top-right corner
@@ -147,16 +146,16 @@ class Wolve_Loyalty_My_Account {
         if ( ! empty( $current_tier_name ) ) {
             $next_tier_label = get_option('wolve_loyalty_tier_next_label', '');
             if ( empty( $next_tier_label ) ) {
-                $next_tier_label = __( 'Current tier', 'wolve-loyalty' );
+                $next_tier_label = Wolve_Loyalty_Text_Defaults::get_default( 'wolve_loyalty_tier_next_label' );
             }
             $html .= '<div class="wolve-member-next-tier">' . esc_html( $next_tier_label ) . ': ' . esc_html( $current_tier_name ) . '</div>';
         }
 
         // Points remaining
         if ( $points_to_next > 0 && ! empty( $next_tier_name ) ) {
-            $points_remaining_format = get_option('wolve_loyalty_tier_points_remaining', '{points_remaining} points left');
+            $points_remaining_format = get_option('wolve_loyalty_tier_points_remaining', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_tier_points_remaining'));
             if ( empty( $points_remaining_format ) ) {
-                $points_remaining_format = '{points_remaining} points left';
+                $points_remaining_format = Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_tier_points_remaining');
             }
             $formatted_remaining = str_replace( '{points_remaining}', number_format( $points_to_next ), $points_remaining_format );
             $html .= '<div class="wolve-member-remaining">' . esc_html( $formatted_remaining ) . '</div>';
@@ -175,7 +174,7 @@ class Wolve_Loyalty_My_Account {
     // Checkout prompt message
     $checkout_prompt = get_option('wolve_loyalty_checkout_prompt', '');
     if ( empty( $checkout_prompt ) ) {
-        $checkout_prompt = __( 'Gå til kassen for å bruke dine fordeler', 'wolve-loyalty' );
+        $checkout_prompt = Wolve_Loyalty_Text_Defaults::get_default( 'wolve_loyalty_checkout_prompt' );
     }
     $html .= '<div class="wolve-member-checkout-prompt">' . esc_html( $checkout_prompt ) . '</div>';
 
@@ -229,7 +228,7 @@ class Wolve_Loyalty_My_Account {
         // Get coupons section title from settings or use default
         $coupons_title = get_option('wolve_loyalty_coupons_title', '');
         if ( empty( $coupons_title ) ) {
-            $coupons_title = __( 'Dine kuponger', 'wolve-loyalty' );
+            $coupons_title = Wolve_Loyalty_Text_Defaults::get_default( 'wolve_loyalty_coupons_title' );
         }
 
         $coupon_count = count( $coupons );

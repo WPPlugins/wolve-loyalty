@@ -35,7 +35,7 @@ function wolve_loyalty_display_benefits()
 
     // Check if data is retrieved
     if (empty($wolve_loyalty_benefits)) {
-        $no_available_rewards_text = get_option('wolve_loyalty_no_available_rewards_text', __('No available rewards at this time.', 'wolve-loyalty'));
+        $no_available_rewards_text = get_option('wolve_loyalty_no_available_rewards_text', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_no_available_rewards_text'));
         echo '<p>' . esc_html($no_available_rewards_text) . '</p>';
         return;
     }
@@ -43,12 +43,10 @@ function wolve_loyalty_display_benefits()
     ob_start(); 
     
     // Get custom benefits heading or use default
-    $default_heading = __('Your benefits', 'wolve-loyalty');
-    $benefits_heading = get_option('wolve_loyalty_benefits_heading', $default_heading);
-    
+    $benefits_heading = get_option('wolve_loyalty_benefits_heading', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_benefits_heading'));
+
     // Get custom no rewards text or use default
-    $default_no_rewards = __('Do not use my rewards', 'wolve-loyalty');
-    $no_rewards_text = get_option('wolve_loyalty_no_rewards_text', $default_no_rewards);
+    $no_rewards_text = get_option('wolve_loyalty_no_rewards_text', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_no_rewards_text'));
 
     // Get tile color settings
     $tile_bg_color = get_option('wolve_loyalty_tile_bg_color', '#ffffff');
@@ -141,12 +139,12 @@ function wolve_loyalty_display_benefits()
         // Get tier text customization settings
         $points_label = get_option('wolve_loyalty_tier_points_label', '');
         if (empty($points_label)) {
-            $points_label = __('Points', 'wolve-loyalty');
+            $points_label = Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_tier_points_label');
         }
 
-        $points_format = get_option('wolve_loyalty_tier_points_format', '{current} / {total}');
+        $points_format = get_option('wolve_loyalty_tier_points_format', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_tier_points_format'));
         if (empty($points_format)) {
-            $points_format = '{current} / {total}';
+            $points_format = Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_tier_points_format');
         }
         // Replace placeholders with actual values
         $formatted_points = str_replace(
@@ -157,12 +155,12 @@ function wolve_loyalty_display_benefits()
 
         $next_tier_label = get_option('wolve_loyalty_tier_next_label', '');
         if (empty($next_tier_label)) {
-            $next_tier_label = __('Next tier', 'wolve-loyalty');
+            $next_tier_label = Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_tier_next_label');
         }
 
-        $points_remaining_format = get_option('wolve_loyalty_tier_points_remaining', '{points_remaining} points left');
+        $points_remaining_format = get_option('wolve_loyalty_tier_points_remaining', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_tier_points_remaining'));
         if (empty($points_remaining_format)) {
-            $points_remaining_format = '{points_remaining} points left';
+            $points_remaining_format = Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_tier_points_remaining');
         }
         // Replace placeholder with actual points remaining
         $formatted_points_remaining = str_replace('{points_remaining}', number_format($points_to_next), $points_remaining_format);

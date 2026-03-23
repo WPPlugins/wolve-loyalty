@@ -106,7 +106,7 @@ class Wolve_Loyalty_MyAccount_Endpoint {
         // Get the menu label - allow developers to override via filter
         $menu_label = apply_filters(
             'wolve_loyalty_menu_label',
-            __( 'Lojalitetsprogram', 'wolve-loyalty' )
+            get_option( 'wolve_loyalty_myaccount_tab_label', Wolve_Loyalty_Text_Defaults::get_default( 'wolve_loyalty_myaccount_tab_label' ) )
         );
 
         // Create new menu item array

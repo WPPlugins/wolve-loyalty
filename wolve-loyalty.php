@@ -5,7 +5,7 @@
  * Author:            Wolve AI
  * Author URI:        https://wolve.ai
  * Tested up to:      6.9.1
- * Version:           1.5.3
+ * Version:           1.5.5
  * Text Domain:       wolve-loyalty
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -16,6 +16,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+require_once plugin_dir_path(__FILE__) . 'includes/i18n/text-defaults.php';
 require_once plugin_dir_path(__FILE__) . 'includes/admin-page.php';
 require_once plugin_dir_path(__FILE__) . 'includes/member/member.php';
 require_once plugin_dir_path(__FILE__) . 'includes/receipt/receipt.php';
@@ -73,6 +74,9 @@ class Wolveloyalty
         $this->company_id = get_option('wolve_loyalty_company_id');
         $this->is_connected = get_option('wolve_loyalty_is_connected');
 
+        // Run upgrade check for version-based migrations
+        $this->maybe_run_upgrade();
+
         // Load plugin text domain for translations
         add_action('plugins_loaded', array($this, 'load_textdomain'));
         
@@ -86,6 +90,38 @@ class Wolveloyalty
     
     public function load_textdomain() {
         load_plugin_textdomain('wolve-loyalty', false, dirname(plugin_basename(__FILE__)) . '/languages/');
+    }
+
+    /**
+     * Run version-based upgrades. Populates new text fields added in later versions
+     * using add_option() so existing customised values are never overwritten.
+     */
+    private function maybe_run_upgrade() {
+        $current_version = '1.5.4';
+        $stored_version  = get_option( 'wolve_loyalty_plugin_version', '0' );
+
+        if ( version_compare( $stored_version, $current_version, '>=' ) ) {
+            return;
+        }
+
+        // For existing clients (have API key), preserve the Norwegian tab label
+        // they've been seeing, rather than switching to their locale's default.
+        if ( get_option( 'wolve_loyalty_api_key', false ) ) {
+            add_option( 'wolve_loyalty_myaccount_tab_label', 'Lojalitetsprogram' );
+        }
+
+        // Populate any text defaults that don't exist yet (safe for existing values)
+        $locale   = get_option( 'wolve_loyalty_default_locale', get_locale() );
+        $defaults = Wolve_Loyalty_Text_Defaults::get_defaults( $locale );
+
+        foreach ( $defaults as $key => $value ) {
+            if ( strpos( $key, 'signup_' ) === 0 ) {
+                continue;
+            }
+            add_option( $key, $value );
+        }
+
+        update_option( 'wolve_loyalty_plugin_version', $current_version );
     }
 
     // Setter for API Key
@@ -468,6 +504,37 @@ function wolve_loyalty_save_phone_number($customer_id)
     }
 }
 
+
+// ── Activation hook: populate locale-aware text defaults on fresh install ──
+register_activation_hook( __FILE__, 'wolve_loyalty_activate' );
+
+function wolve_loyalty_activate() {
+    $has_version = get_option( 'wolve_loyalty_plugin_version', false );
+    $has_api_key = get_option( 'wolve_loyalty_api_key', false );
+
+    if ( ! $has_version && ! $has_api_key ) {
+        // Fresh install — populate text defaults based on site locale
+        $locale   = get_locale();
+        $defaults = Wolve_Loyalty_Text_Defaults::get_defaults( $locale );
+
+        // Individual text options (add_option is a no-op if option already exists)
+        foreach ( $defaults as $key => $value ) {
+            // Skip signup_ prefixed keys — those go into the array option
+            if ( strpos( $key, 'signup_' ) === 0 ) {
+                continue;
+            }
+            add_option( $key, $value );
+        }
+
+        // Signup defaults array
+        $signup_defaults = Wolve_Loyalty_Text_Defaults::get_signup_defaults( $locale );
+        add_option( 'wolve_loyalty_signup_defaults', $signup_defaults );
+
+        update_option( 'wolve_loyalty_default_locale', $locale );
+    }
+
+    update_option( 'wolve_loyalty_plugin_version', '1.5.4' );
+}
 
 new Wolveloyalty();
 

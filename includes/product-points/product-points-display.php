@@ -113,7 +113,7 @@ function wolve_loyalty_product_points_shortcode($atts = [])
     $points_earned = round(($price * $cashback_percentage) / 100);
 
     // Get customized text template
-    $points_text_template = get_option('wolve_loyalty_points_text', __('Earn {points} points with this purchase', 'wolve-loyalty'));
+    $points_text_template = get_option('wolve_loyalty_points_text', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_points_text'));
     $display_style = get_option('wolve_loyalty_points_style', 'default');
 
     // Format the output

@@ -202,15 +202,7 @@ class Wolve_Vipps_Signup_Form {
 
     public function render_vipps_shortcode($atts) {
         // Get default settings from admin
-        $admin_defaults = get_option('wolve_loyalty_signup_defaults', [
-            'show_fields' => 'phone_number,email,first_name,last_name',
-            'required_fields' => 'phone_number',
-            'button_text' => __('Bli medlem', 'wolve-loyalty'),
-            'success_message' => __('Takk for at du ble medlem i vår kundeklubb!', 'wolve-loyalty'),
-            'form_title' => __('Bli med i vår kundeklubb', 'wolve-loyalty'),
-            'form_description' => '',
-            'marketing_consent_notice' => __('Ved å bli medlem aksepterer du våre markedsføringsbetingelser, og vil motta tilbud på e-post og SMS', 'wolve-loyalty')
-        ]);
+        $admin_defaults = get_option('wolve_loyalty_signup_defaults', Wolve_Loyalty_Text_Defaults::get_signup_defaults());
 
         // Parse shortcode attributes
         $atts = shortcode_atts([

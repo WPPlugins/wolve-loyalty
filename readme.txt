@@ -1,13 +1,12 @@
 === Wolve Loyalty ===
 Contributors: josephnimoson
-Tags: loyalty, rewards, customer engagement, retention, points, referrals, woocommerce
+Tags: loyalty, customer engagement, retention, points, woocommerce
 Requires at least: 1.0.0
 Tested up to: 6.9.1
-Stable tag: 1.5.3
+Stable tag: 1.5.5
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-== Short Description ==
 Losing customers without understanding why? Use Wolve to win customers back. Loyalty and Retention solution.
 
 == Description ==
@@ -25,7 +24,7 @@ Wolve is a loyalty platform plugin designed to help you easily reward your custo
 
 == Installation ==
 
-1. Upload the plugin files to the `/wp-content/plugins/wolve-loyalty`= directory, or install via the WordPress plugin repository.
+1. Upload the plugin files to the `/wp-content/plugins/wolve-loyalty/` directory, or install via the WordPress plugin repository.
 2. Activate the plugin through the 'Plugins' screen in WordPress.
 3. Access the plugin settings via the newly created 'Wolve Loyalty' menu.
 4. Input the API key provided by our support team to connect your store and start using the loyalty program features.
@@ -50,6 +49,9 @@ Yes, Wolve Loyalty fully integrates with WooCommerce for seamless rewards distri
 4. **WooCommerce Setup** - Paste your store URL and click Connect. The plugin installs cleanly, scales easily, and includes an optional free trial—so you can be live in minutes.
 5. **Shopper Experience (End-to-End)** - Show points on product pages, give customers a My Loyalty page in their account, and let them redeem at checkout without leaving the flow. A complete earn-and-burn experience for WooCommerce.
 6. **Support** - Fast, live support available 24/7 across time zones. Get help with onboarding, best-practice playbooks, and optimization whenever you need it.
+
+= 1.5.5 =
+- translation preset update and bugfix in form. 
 
 = 1.5.3 =
 - Improved signup-flow vipps.
@@ -132,5 +134,3 @@ Yes, Wolve Loyalty fully integrates with WooCommerce for seamless rewards distri
 = 1.0.2 =
 
 – Added support for woocommerce datavisualization.
-
-

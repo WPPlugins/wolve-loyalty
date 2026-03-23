@@ -51,6 +51,33 @@ function wolve_loyalty_menu()
  */
 function wolve_loyalty_settings_page()
 {
+    // Handle "Reset Text Defaults" form submission
+    if ( isset( $_POST['wolve_reset_text_defaults'] ) && check_admin_referer( 'wolve_reset_text_defaults', 'wolve_reset_text_nonce' ) ) {
+        $locale   = isset( $_POST['wolve_reset_locale'] ) ? sanitize_text_field( wp_unslash( $_POST['wolve_reset_locale'] ) ) : 'en_US';
+        $defaults = Wolve_Loyalty_Text_Defaults::get_defaults( $locale );
+
+        // Update individual text options
+        foreach ( $defaults as $key => $value ) {
+            if ( strpos( $key, 'signup_' ) === 0 ) {
+                continue;
+            }
+            update_option( $key, $value );
+        }
+
+        // Update signup defaults array (merge text into existing array to preserve non-text fields)
+        $existing_signup = get_option( 'wolve_loyalty_signup_defaults', array() );
+        $locale_signup   = Wolve_Loyalty_Text_Defaults::get_signup_defaults( $locale );
+        $merged_signup   = array_merge( $existing_signup, $locale_signup );
+        update_option( 'wolve_loyalty_signup_defaults', $merged_signup );
+
+        update_option( 'wolve_loyalty_default_locale', $locale );
+
+        add_settings_error( 'wolve_loyalty_options', 'text_defaults_reset',
+            sprintf( __( 'Text defaults have been reset to %s.', 'wolve-loyalty' ), Wolve_Loyalty_Text_Defaults::get_supported_locales()[ $locale ] ?? $locale ),
+            'updated'
+        );
+    }
+
     // Unslash and sanitize the 'tab' parameter
     $tab = isset($_GET['tab']) ? sanitize_text_field(wp_unslash($_GET['tab'])) : 'general';
     $is_connected = get_option('wolve_loyalty_is_connected', false);
@@ -107,6 +134,28 @@ function wolve_loyalty_settings_page()
             <a href="https://app.wolve.ai" target="_blank" class="button button-primary">Open Wolve Dashboard</a>
         </div>
     </form>
+
+    <!-- Reset Text Defaults to Language -->
+    <div style="margin-top: 30px; padding: 20px; background: #fff; border: 1px solid #ccd0d4; border-radius: 4px; max-width: 600px;">
+        <h3 style="margin-top: 0;"><?php esc_html_e( 'Reset Text Defaults', 'wolve-loyalty' ); ?></h3>
+        <p class="description" style="margin-bottom: 12px;">
+            <?php esc_html_e( 'Reset all customer-facing text fields (signup form, my page, benefits, info page) to the selected language defaults. This will overwrite your current text settings but will not affect colors or API settings.', 'wolve-loyalty' ); ?>
+        </p>
+        <form method="post">
+            <?php wp_nonce_field( 'wolve_reset_text_defaults', 'wolve_reset_text_nonce' ); ?>
+            <?php $current_locale = get_option( 'wolve_loyalty_default_locale', get_locale() ); ?>
+            <select name="wolve_reset_locale" style="vertical-align: middle;">
+                <?php foreach ( Wolve_Loyalty_Text_Defaults::get_supported_locales() as $code => $name ) : ?>
+                    <option value="<?php echo esc_attr( $code ); ?>" <?php selected( $code, $current_locale ); ?>><?php echo esc_html( $name ); ?></option>
+                <?php endforeach; ?>
+            </select>
+            <button type="submit" name="wolve_reset_text_defaults" class="button button-secondary" style="vertical-align: middle;"
+                    onclick="return confirm('<?php echo esc_js( __( 'This will overwrite all your current text settings with the selected language defaults. Are you sure?', 'wolve-loyalty' ) ); ?>');">
+                <?php esc_html_e( 'Reset to Language Defaults', 'wolve-loyalty' ); ?>
+            </button>
+        </form>
+    </div>
+
     <?php
         } elseif ($tab === 'connect-and-activate') {
             ?>
@@ -334,7 +383,12 @@ function wolve_loyalty_settings_page()
                 $success_messages[] = __('My Account endpoint disabled', 'wolve-loyalty');
             }
         }
-        
+
+        // Save My Account tab label
+        if (isset($_POST['wolve_loyalty_myaccount_tab_label'])) {
+            update_option('wolve_loyalty_myaccount_tab_label', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_myaccount_tab_label'])));
+        }
+
         // Save colors
         $color_fields = [
             'wolve_bg_dark'     => '#333333',
@@ -362,14 +416,9 @@ function wolve_loyalty_settings_page()
     }
     
     // Get current values
-    $default_welcome = __('Hey! Welcome to our loyalty program. You can see all your rewards below (if any). To use any rewards, please go to the checkout page.', 'wolve-loyalty');
-    $welcome_message = get_option('wolve_loyalty_welcome_message', $default_welcome);
-    
-    $default_greeting = __('Kjære %navn', 'wolve-loyalty');
-    $greeting_format = get_option('wolve_loyalty_greeting_format', $default_greeting);
-    
-    $default_login_prompt = __('Please [login_link]log in[/login_link] to view your loyalty rewards.', 'wolve-loyalty');
-    $login_prompt = get_option('wolve_loyalty_login_prompt', $default_login_prompt);
+    $welcome_message = get_option('wolve_loyalty_welcome_message', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_welcome_message'));
+    $greeting_format = get_option('wolve_loyalty_greeting_format', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_greeting_format'));
+    $login_prompt = get_option('wolve_loyalty_login_prompt', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_login_prompt'));
     
     $login_url = get_option('wolve_loyalty_login_url', '');
     
@@ -557,13 +606,28 @@ function wolve_loyalty_settings_page()
                                    value="1"
                                    <?php checked(1, get_option('wolve_loyalty_enable_myaccount_endpoint', 0)); ?> />
                             <label for="wolve_loyalty_enable_myaccount_endpoint">
-                                <?php esc_html_e('Add a "Lojalitetsprogram" tab to the WooCommerce My Account menu', 'wolve-loyalty'); ?>
+                                <?php esc_html_e('Add a loyalty tab to the WooCommerce My Account menu', 'wolve-loyalty'); ?>
                             </label>
                             <p class="description">
-                                <?php esc_html_e('When enabled, customers will see a native "Lojalitetsprogram" tab in their My Account sidebar (next to Dashboard, Orders, etc.) that displays their loyalty profile. If disabled, you can use the [wolve_loyalty_profile] shortcode to display the profile on any page.', 'wolve-loyalty'); ?>
+                                <?php esc_html_e('When enabled, customers will see a loyalty tab in their My Account sidebar (next to Dashboard, Orders, etc.) that displays their loyalty profile. If disabled, you can use the [wolve_loyalty_profile] shortcode to display the profile on any page.', 'wolve-loyalty'); ?>
                                 <br>
                                 <strong><?php esc_html_e('Note:', 'wolve-loyalty'); ?></strong>
                                 <?php esc_html_e('After enabling or disabling this option, go to Settings → Permalinks and click "Save Changes" to refresh rewrite rules.', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_myaccount_tab_label"><?php esc_html_e('Tab Label', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text"
+                                   id="wolve_loyalty_myaccount_tab_label"
+                                   name="wolve_loyalty_myaccount_tab_label"
+                                   value="<?php echo esc_attr( get_option( 'wolve_loyalty_myaccount_tab_label', Wolve_Loyalty_Text_Defaults::get_default( 'wolve_loyalty_myaccount_tab_label' ) ) ); ?>"
+                                   style="width: 100%; max-width: 400px;">
+                            <p class="description">
+                                <?php esc_html_e('The label shown in the WooCommerce My Account sidebar menu.', 'wolve-loyalty'); ?>
                             </p>
                         </td>
                     </tr>
@@ -759,14 +823,9 @@ function wolve_loyalty_settings_page()
     }
     
     // Get current values
-    $default_heading = __('Your benefits', 'wolve-loyalty');
-    $benefits_heading = get_option('wolve_loyalty_benefits_heading', $default_heading);
-
-    $default_no_rewards = __('Do not use my rewards', 'wolve-loyalty');
-    $no_rewards_text = get_option('wolve_loyalty_no_rewards_text', $default_no_rewards);
-
-    $default_no_available_rewards = __('No available rewards at this time.', 'wolve-loyalty');
-    $no_available_rewards_text = get_option('wolve_loyalty_no_available_rewards_text', $default_no_available_rewards);
+    $benefits_heading = get_option('wolve_loyalty_benefits_heading', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_benefits_heading'));
+    $no_rewards_text = get_option('wolve_loyalty_no_rewards_text', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_no_rewards_text'));
+    $no_available_rewards_text = get_option('wolve_loyalty_no_available_rewards_text', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_no_available_rewards_text'));
     ?>
     
     <form method="post">
@@ -879,7 +938,7 @@ function wolve_loyalty_settings_page()
                             <input type="text"
                                    id="wolve_loyalty_points_text"
                                    name="wolve_loyalty_points_text"
-                                   value="<?php echo esc_attr(get_option('wolve_loyalty_points_text', __('Earn {points} points with this purchase', 'wolve-loyalty'))); ?>"
+                                   value="<?php echo esc_attr(get_option('wolve_loyalty_points_text', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_points_text'))); ?>"
                                    style="width: 100%; max-width: 400px;">
                             <p class="description">
                                 <?php esc_html_e('Use {points} as a placeholder for the number of points. Example: "Get {points} points!"', 'wolve-loyalty'); ?>
@@ -1300,7 +1359,7 @@ function wolve_loyalty_settings_page()
                             <input type="text"
                                    id="wolve_loyalty_tier_points_format"
                                    name="wolve_loyalty_tier_points_format"
-                                   value="<?php echo esc_attr(get_option('wolve_loyalty_tier_points_format', '{current} / {total}')); ?>"
+                                   value="<?php echo esc_attr(get_option('wolve_loyalty_tier_points_format', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_tier_points_format'))); ?>"
                                    placeholder="{current} / {total}"
                                    style="width: 100%; max-width: 400px;">
                             <p class="description">
@@ -1332,7 +1391,7 @@ function wolve_loyalty_settings_page()
                             <input type="text"
                                    id="wolve_loyalty_tier_points_remaining"
                                    name="wolve_loyalty_tier_points_remaining"
-                                   value="<?php echo esc_attr(get_option('wolve_loyalty_tier_points_remaining', '{points_remaining} points left')); ?>"
+                                   value="<?php echo esc_attr(get_option('wolve_loyalty_tier_points_remaining', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_tier_points_remaining'))); ?>"
                                    placeholder="{points_remaining} points left"
                                    style="width: 100%; max-width: 400px;">
                             <p class="description">
@@ -1956,8 +2015,8 @@ function wolve_loyalty_settings_page()
 
             // Get current values
             $registration_url = get_option('wolve_loyalty_registration_url', '');
-            $button_text = get_option('wolve_loyalty_info_button_text', 'Registrer deg nå');
-            $cta_title = get_option('wolve_loyalty_info_cta_title', 'Eksklusive tilbud kun for %s-medlemmer');
+            $button_text = get_option('wolve_loyalty_info_button_text', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_info_button_text'));
+            $cta_title = get_option('wolve_loyalty_info_cta_title', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_info_cta_title'));
             ?>
 
     <form method="post">
@@ -2369,17 +2428,7 @@ function wolve_loyalty_sanitize_signup_defaults($input)
 
 function wolve_loyalty_signup_defaults_callback()
 {
-    $defaults = get_option('wolve_loyalty_signup_defaults', [
-        'show_fields' => 'country_code,phone_number,email,first_name,last_name',
-        'required_fields' => 'country_code,phone_number',
-        'button_text' => 'Bli medlem',
-        'success_message' => 'Takk for at du ble medlem i vår kundeklubb!',
-        'already_member_message' => 'Du er allerede medlem av vår kundeklubb!',
-        'form_title' => 'Bli med i vår kundeklubb',
-        'form_description' => '',
-        'marketing_consent_notice' => 'Ved å bli medlem aksepterer du våre markedsføringsbetingelser, og vil motta tilbud på e-post og SMS',
-        'hide_form_shadow' => ''
-    ]);
+    $defaults = get_option('wolve_loyalty_signup_defaults', Wolve_Loyalty_Text_Defaults::get_signup_defaults());
     
     error_log('Form display - retrieved defaults: ' . print_r($defaults, true));
     

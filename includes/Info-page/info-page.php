@@ -514,7 +514,7 @@ class Wolve_Loyalty_Info_Page {
         $html .= '  <h3 class="cta-title">';
 
         // Get custom CTA title text from options
-        $cta_title_format = get_option( 'wolve_loyalty_info_cta_title', __( 'Eksklusive tilbud kun for %s-medlemmer', 'wolve-loyalty' ) );
+        $cta_title_format = get_option( 'wolve_loyalty_info_cta_title', Wolve_Loyalty_Text_Defaults::get_default( 'wolve_loyalty_info_cta_title' ) );
         $html .= sprintf(
             esc_html( $cta_title_format ),
             esc_html( $program_title )
@@ -525,7 +525,7 @@ class Wolve_Loyalty_Info_Page {
         $registration_url = get_option( 'wolve_loyalty_registration_url', '#' );
 
         // Get custom button text from options
-        $button_text = get_option( 'wolve_loyalty_info_button_text', __( 'Registrer deg nå', 'wolve-loyalty' ) );
+        $button_text = get_option( 'wolve_loyalty_info_button_text', Wolve_Loyalty_Text_Defaults::get_default( 'wolve_loyalty_info_button_text' ) );
 
         $html .= '  <a href="' . esc_url( $registration_url ) . '" class="wolve-cta-button">';
         $html .= esc_html( $button_text );

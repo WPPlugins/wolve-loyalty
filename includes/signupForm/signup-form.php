@@ -80,15 +80,7 @@ class Wolve_Loyalty_Signup_Form {
         $this->enqueue_assets();
 
         // Get default settings from admin
-        $admin_defaults = get_option('wolve_loyalty_signup_defaults', [
-            'show_fields' => 'country_code,phone_number,email,first_name,last_name',
-            'required_fields' => 'country_code,phone_number',
-            'button_text' => __('Bli medlem', 'wolve-loyalty'),
-            'success_message' => __('Takk for at du ble medlem i vår kundeklubb!', 'wolve-loyalty'),
-            'form_title' => __('Bli med i vår kundeklubb', 'wolve-loyalty'),
-            'form_description' => '',
-            'marketing_consent_notice' => __('Ved å bli medlem aksepterer du våre markedsføringsbetingelser, og vil motta tilbud på e-post og SMS', 'wolve-loyalty')
-        ]);
+        $admin_defaults = get_option('wolve_loyalty_signup_defaults', Wolve_Loyalty_Text_Defaults::get_signup_defaults());
 
         // Parse shortcode attributes with admin defaults as fallback
         $atts = shortcode_atts([
@@ -334,13 +326,16 @@ class Wolve_Loyalty_Signup_Form {
                         // Already handled above
                         break;
                     case 'phone_number':
-                        // Combine country code with local number
                         if (!empty($value)) {
-                            // Remove all non-numeric characters
-                            $value = preg_replace('/[^0-9]/', '', $value);
-                            // Remove leading zeros
-                            $value = ltrim($value, '0');
-                            $member_data['phone_number'] = $country_code . $value;
+                            if (strpos($value, '+') === 0) {
+                                // Phone already has country code (e.g. from combined field) — use as-is
+                                $member_data['phone_number'] = preg_replace('/[^0-9+]/', '', $value);
+                            } else {
+                                // Local number only — combine with country code
+                                $value = preg_replace('/[^0-9]/', '', $value);
+                                $value = ltrim($value, '0');
+                                $member_data['phone_number'] = $country_code . $value;
+                            }
                         }
                         break;
                     case 'email':
