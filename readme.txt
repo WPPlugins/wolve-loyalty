@@ -3,7 +3,7 @@ Contributors: josephnimoson
 Tags: loyalty, customer engagement, retention, points, woocommerce
 Requires at least: 1.0.0
 Tested up to: 6.9.1
-Stable tag: 1.5.5
+Stable tag: 1.5.6
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -49,6 +49,9 @@ Yes, Wolve Loyalty fully integrates with WooCommerce for seamless rewards distri
 4. **WooCommerce Setup** - Paste your store URL and click Connect. The plugin installs cleanly, scales easily, and includes an optional free trial—so you can be live in minutes.
 5. **Shopper Experience (End-to-End)** - Show points on product pages, give customers a My Loyalty page in their account, and let them redeem at checkout without leaving the flow. A complete earn-and-burn experience for WooCommerce.
 6. **Support** - Fast, live support available 24/7 across time zones. Get help with onboarding, best-practice playbooks, and optimization whenever you need it.
+
+= 1.5.6 =
+- Bug fixes, stricter coupon usage. 
 
 = 1.5.5 =
 - translation preset update and bugfix in form. 

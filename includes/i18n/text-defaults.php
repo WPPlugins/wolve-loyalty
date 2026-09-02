@@ -185,6 +185,7 @@ class Wolve_Loyalty_Text_Defaults {
                 'wolve_loyalty_benefits_heading'            => 'Dine fordeler',
                 'wolve_loyalty_no_rewards_text'             => 'Ikke bruk mine belønninger',
                 'wolve_loyalty_no_available_rewards_text'   => 'Ingen fordeler tilgjengelig',
+                'wolve_loyalty_coupon_denied_text'          => 'Denne kupongen er knyttet til ditt medlemskap og er ikke tilgjengelig for øyeblikket.',
                 'wolve_loyalty_points_text'                 => 'Tjen {points} poeng med dette kjøpet',
                 'wolve_loyalty_tier_points_format'          => '{current} / {total}',
 
@@ -220,6 +221,7 @@ class Wolve_Loyalty_Text_Defaults {
                 'wolve_loyalty_benefits_heading'            => 'Dina förmåner',
                 'wolve_loyalty_no_rewards_text'             => 'Använd inte mina belöningar',
                 'wolve_loyalty_no_available_rewards_text'   => 'Inga tillgängliga belöningar just nu.',
+                'wolve_loyalty_coupon_denied_text'          => 'Den här kupongen är kopplad till ditt medlemskap och är inte tillgänglig just nu.',
                 'wolve_loyalty_points_text'                 => 'Tjäna {points} poäng med detta köp',
                 'wolve_loyalty_tier_points_format'          => '{current} / {total}',
 
@@ -255,6 +257,7 @@ class Wolve_Loyalty_Text_Defaults {
                 'wolve_loyalty_benefits_heading'            => 'Dine fordele',
                 'wolve_loyalty_no_rewards_text'             => 'Brug ikke mine belønninger',
                 'wolve_loyalty_no_available_rewards_text'   => 'Ingen tilgængelige belønninger i øjeblikket.',
+                'wolve_loyalty_coupon_denied_text'          => 'Denne kupon er knyttet til dit medlemskab og er ikke tilgængelig i øjeblikket.',
                 'wolve_loyalty_points_text'                 => 'Optjen {points} point med dette køb',
                 'wolve_loyalty_tier_points_format'          => '{current} / {total}',
 
@@ -290,6 +293,7 @@ class Wolve_Loyalty_Text_Defaults {
                 'wolve_loyalty_benefits_heading'            => 'Etusi',
                 'wolve_loyalty_no_rewards_text'             => 'Älä käytä palkkioitani',
                 'wolve_loyalty_no_available_rewards_text'   => 'Ei saatavilla olevia palkkioita tällä hetkellä.',
+                'wolve_loyalty_coupon_denied_text'          => 'Tämä kuponki on sidottu jäsenyyteesi eikä ole tällä hetkellä käytettävissä.',
                 'wolve_loyalty_points_text'                 => 'Ansaitse {points} pistettä tällä ostoksella',
                 'wolve_loyalty_tier_points_format'          => '{current} / {total}',
 
@@ -325,6 +329,7 @@ class Wolve_Loyalty_Text_Defaults {
                 'wolve_loyalty_benefits_heading'            => 'Your benefits',
                 'wolve_loyalty_no_rewards_text'             => 'Do not use my rewards',
                 'wolve_loyalty_no_available_rewards_text'   => 'No available rewards at this time.',
+                'wolve_loyalty_coupon_denied_text'          => 'This coupon is linked to your membership and is not currently available.',
                 'wolve_loyalty_points_text'                 => 'Earn {points} points with this purchase',
                 'wolve_loyalty_tier_points_format'          => '{current} / {total}',
 
@@ -360,6 +365,7 @@ class Wolve_Loyalty_Text_Defaults {
                 'wolve_loyalty_benefits_heading'            => 'Your benefits',
                 'wolve_loyalty_no_rewards_text'             => 'Do not use my rewards',
                 'wolve_loyalty_no_available_rewards_text'   => 'No available rewards at this time.',
+                'wolve_loyalty_coupon_denied_text'          => 'This coupon is linked to your membership and is not currently available.',
                 'wolve_loyalty_points_text'                 => 'Earn {points} points with this purchase',
                 'wolve_loyalty_tier_points_format'          => '{current} / {total}',
 
@@ -395,6 +401,7 @@ class Wolve_Loyalty_Text_Defaults {
                 'wolve_loyalty_benefits_heading'            => 'Jouw voordelen',
                 'wolve_loyalty_no_rewards_text'             => 'Gebruik mijn beloningen niet',
                 'wolve_loyalty_no_available_rewards_text'   => 'Er zijn momenteel geen beloningen beschikbaar.',
+                'wolve_loyalty_coupon_denied_text'          => 'Deze kortingsbon is gekoppeld aan je lidmaatschap en is momenteel niet beschikbaar.',
                 'wolve_loyalty_points_text'                 => 'Verdien {points} punten met deze aankoop',
                 'wolve_loyalty_tier_points_format'          => '{current} / {total}',
 
@@ -430,6 +437,7 @@ class Wolve_Loyalty_Text_Defaults {
                 'wolve_loyalty_benefits_heading'            => 'Vos avantages',
                 'wolve_loyalty_no_rewards_text'             => 'Ne pas utiliser mes récompenses',
                 'wolve_loyalty_no_available_rewards_text'   => 'Aucune récompense disponible pour le moment.',
+                'wolve_loyalty_coupon_denied_text'          => 'Ce coupon est lié à votre adhésion et n\'est pas disponible actuellement.',
                 'wolve_loyalty_points_text'                 => 'Gagnez {points} points avec cet achat',
                 'wolve_loyalty_tier_points_format'          => '{current} / {total}',
 
@@ -465,6 +473,7 @@ class Wolve_Loyalty_Text_Defaults {
                 'wolve_loyalty_benefits_heading'            => 'Ihre Vorteile',
                 'wolve_loyalty_no_rewards_text'             => 'Meine Prämien nicht verwenden',
                 'wolve_loyalty_no_available_rewards_text'   => 'Derzeit keine Prämien verfügbar.',
+                'wolve_loyalty_coupon_denied_text'          => 'Dieser Gutschein ist mit Ihrer Mitgliedschaft verknüpft und derzeit nicht verfügbar.',
                 'wolve_loyalty_points_text'                 => 'Sammeln Sie {points} Punkte mit diesem Einkauf',
                 'wolve_loyalty_tier_points_format'          => '{current} / {total}',
 
@@ -500,6 +509,7 @@ class Wolve_Loyalty_Text_Defaults {
                 'wolve_loyalty_benefits_heading'            => 'Tus beneficios',
                 'wolve_loyalty_no_rewards_text'             => 'No usar mis recompensas',
                 'wolve_loyalty_no_available_rewards_text'   => 'No hay recompensas disponibles en este momento.',
+                'wolve_loyalty_coupon_denied_text'          => 'Este cupón está vinculado a tu membresía y no está disponible actualmente.',
                 'wolve_loyalty_points_text'                 => 'Gana {points} puntos con esta compra',
                 'wolve_loyalty_tier_points_format'          => '{current} / {total}',
 
@@ -535,6 +545,7 @@ class Wolve_Loyalty_Text_Defaults {
                 'wolve_loyalty_benefits_heading'            => 'I tuoi vantaggi',
                 'wolve_loyalty_no_rewards_text'             => 'Non usare i miei premi',
                 'wolve_loyalty_no_available_rewards_text'   => 'Nessun premio disponibile al momento.',
+                'wolve_loyalty_coupon_denied_text'          => 'Questo coupon è collegato alla tua iscrizione e al momento non è disponibile.',
                 'wolve_loyalty_points_text'                 => 'Guadagna {points} punti con questo acquisto',
                 'wolve_loyalty_tier_points_format'          => '{current} / {total}',
 
@@ -570,6 +581,7 @@ class Wolve_Loyalty_Text_Defaults {
                 'wolve_loyalty_benefits_heading'            => 'Os seus benefícios',
                 'wolve_loyalty_no_rewards_text'             => 'Não usar as minhas recompensas',
                 'wolve_loyalty_no_available_rewards_text'   => 'Sem recompensas disponíveis de momento.',
+                'wolve_loyalty_coupon_denied_text'          => 'Este cupão está associado à sua adesão e não está disponível de momento.',
                 'wolve_loyalty_points_text'                 => 'Ganhe {points} pontos com esta compra',
                 'wolve_loyalty_tier_points_format'          => '{current} / {total}',
 

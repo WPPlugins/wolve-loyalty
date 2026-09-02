@@ -687,6 +687,12 @@ function wolve_loyalty_settings_page()
             $updated = true;
         }
 
+        // Save coupon denied text
+        if (isset($_POST['wolve_loyalty_coupon_denied_text'])) {
+            update_option('wolve_loyalty_coupon_denied_text', sanitize_text_field(wp_unslash($_POST['wolve_loyalty_coupon_denied_text'])));
+            $updated = true;
+        }
+
         // Save tax compensation setting
         $compensate_tax = isset($_POST['wolve_loyalty_compensate_tax']) ? 'yes' : 'no';
         update_option('wolve_loyalty_compensate_tax', $compensate_tax);
@@ -826,6 +832,7 @@ function wolve_loyalty_settings_page()
     $benefits_heading = get_option('wolve_loyalty_benefits_heading', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_benefits_heading'));
     $no_rewards_text = get_option('wolve_loyalty_no_rewards_text', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_no_rewards_text'));
     $no_available_rewards_text = get_option('wolve_loyalty_no_available_rewards_text', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_no_available_rewards_text'));
+    $coupon_denied_text = get_option('wolve_loyalty_coupon_denied_text', Wolve_Loyalty_Text_Defaults::get_default('wolve_loyalty_coupon_denied_text'));
     ?>
     
     <form method="post">
@@ -883,6 +890,21 @@ function wolve_loyalty_settings_page()
                                    style="width: 100%; max-width: 400px;">
                             <p class="description">
                                 <?php esc_html_e('Text shown when a user has no rewards available.', 'wolve-loyalty'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="wolve_loyalty_coupon_denied_text"><?php esc_html_e('Coupon Not Available Text', 'wolve-loyalty'); ?></label>
+                        </th>
+                        <td>
+                            <input type="text"
+                                   id="wolve_loyalty_coupon_denied_text"
+                                   name="wolve_loyalty_coupon_denied_text"
+                                   value="<?php echo esc_attr($coupon_denied_text); ?>"
+                                   style="width: 100%; max-width: 400px;">
+                            <p class="description">
+                                <?php esc_html_e('Message shown when a member enters a Wolve coupon code they are not entitled to use (e.g. already redeemed).', 'wolve-loyalty'); ?>
                             </p>
                         </td>
                     </tr>

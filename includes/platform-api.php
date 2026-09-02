@@ -317,6 +317,71 @@ class Wolve_Loyalty_PlatformAPI
         }
     }
 
+    /**
+     * Ask the platform whether the identified customer may use a coupon.
+     *
+     * Endpoint: GET /company/member/coupon-validate
+     *
+     * @param string $external_coupon_id The WooCommerce coupon (post) ID that
+     *                                   Wolve stored as the coupon externalId.
+     * @param string $email              Customer email, if available.
+     * @param string $phone_number       Customer phone number, if available.
+     * @return string|null 'not_ours', 'allowed' or 'denied' on success, or
+     *                     null on any failure (network error, non-200,
+     *                     unparseable body) so callers can fail open.
+     */
+    public function validate_coupon_entitlement($external_coupon_id, $email = '', $phone_number = '')
+    {
+        $query = 'externalCouponId=' . rawurlencode(strval($external_coupon_id));
+
+        if (!empty($email)) {
+            $query .= '&email=' . rawurlencode($email);
+        }
+
+        if (!empty($phone_number)) {
+            $encoded_phone = rawurlencode($phone_number);
+            // Ensure "+" is represented in lowercase – %2b instead of %2B.
+            $encoded_phone = preg_replace('/%2B/i', '%2b', $encoded_phone);
+            $query .= '&phoneNumber=' . $encoded_phone;
+        }
+
+        $api_url = $this->base_url . '/company/member/coupon-validate?' . $query;
+
+        // Log the call – coupon id only, no email/phone in logs.
+        error_log('Wolve: coupon-validate check for coupon ' . strval($external_coupon_id));
+
+        $response = wp_remote_get($api_url, [
+            'headers' => ['key' => $this->api_key],
+            // Shorter than the 15s used elsewhere – this runs during
+            // cart/checkout recalculation and must never hold up the shopper.
+            'timeout' => 5,
+        ]);
+
+        if (is_wp_error($response)) {
+            error_log('Wolve: coupon-validate request error: ' . $response->get_error_message());
+            return null;
+        }
+
+        $response_code = wp_remote_retrieve_response_code($response);
+        $response_body = wp_remote_retrieve_body($response);
+
+        if ($response_code != 200) {
+            // Any non-200 lands here, including a 404 from an environment
+            // where the endpoint is not available – callers fail open, so
+            // this is a graceful no-op.
+            error_log('Wolve: coupon-validate failed with status ' . $response_code);
+            return null;
+        }
+
+        $result = json_decode($response_body, true);
+        if (!is_array($result) || !isset($result['result']) || !in_array($result['result'], ['not_ours', 'allowed', 'denied'], true)) {
+            error_log('Wolve: coupon-validate returned unexpected body: ' . $response_body);
+            return null;
+        }
+
+        return $result['result'];
+    }
+
     public function get_member($phone_number)
     {
         if (empty($phone_number)) {
