@@ -47,10 +47,14 @@ function wolve_loyalty_coupon_denied_registry($coupon_id = null)
  * Fetch the entitlement verdict for a (customer, coupon) pair, with caching.
  *
  * The `woocommerce_coupon_is_valid` filter fires multiple times per page
- * load (cart recalculations), so successful verdicts are cached in a
- * transient for ~2 minutes. Failures are never cached in the transient –
- * only memoized for the current request so a slow/unreachable API is not
- * hit repeatedly within a single page load.
+ * load (cart recalculations), so verdicts are memoized for the current
+ * request. Across requests only the stable verdicts are cached in a
+ * transient for ~2 minutes: "not_ours" never changes and a short-lived
+ * stale "denied" is harmless, but a stale "allowed" would let a member who
+ * just redeemed (possibly on another device or at a POS) keep applying the
+ * shared code, so "allowed" is never persisted. Failures set a short
+ * backoff so an unreachable platform is not re-queried (and re-logged,
+ * with a 5s timeout each time) on every page load.
  *
  * @return string|null 'not_ours', 'allowed', 'denied' or null on failure.
  */
@@ -71,12 +75,23 @@ function wolve_loyalty_get_coupon_entitlement_verdict($coupon_id, $email, $phone
         return $cached_verdict;
     }
 
+    // During an outage, skip the lookup entirely for a short window instead
+    // of paying the request timeout (and logging the failure) on every
+    // page load. Fails open, like any other lookup failure.
+    if (get_transient('wolve_loyalty_cv_backoff') !== false) {
+        $request_cache[$cache_key] = null;
+        return null;
+    }
+
     $wolve_loyalty_api = new Wolve_Loyalty_PlatformAPI();
     $verdict = $wolve_loyalty_api->validate_coupon_entitlement($coupon_id, $email, $phone_number);
 
-    // Do NOT cache failures in the transient – fail open for this request
-    // only, and re-check as soon as the platform is reachable again.
-    if ($verdict !== null) {
+    if ($verdict === null) {
+        set_transient('wolve_loyalty_cv_backoff', 1, MINUTE_IN_SECONDS);
+    } elseif ($verdict !== 'allowed') {
+        // Only "not_ours" and "denied" are safe to cache across requests –
+        // see the function docblock. "allowed" is memoized below for this
+        // request only.
         set_transient($cache_key, $verdict, 2 * MINUTE_IN_SECONDS);
     }
 
@@ -194,51 +209,5 @@ function wolve_loyalty_coupon_denied_error_message($err, $err_code, $coupon)
     return $message;
 }
 add_filter('woocommerce_coupon_error', 'wolve_loyalty_coupon_denied_error_message', 10, 3);
-
-/**
- * Invalidate cached entitlement verdicts for the coupons used on a completed
- * order, so a just-redeemed shared coupon is re-checked against the platform
- * immediately instead of riding out the remainder of the transient TTL.
- *
- * Hooked into `woocommerce_thankyou`, matching the existing post-order
- * cleanup in benefits_display.php.
- *
- * @param int $order_id The completed order ID.
- */
-function wolve_loyalty_clear_coupon_entitlement_cache($order_id)
-{
-    if (!function_exists('wc_get_order')) {
-        return;
-    }
-
-    $order = wc_get_order($order_id);
-    if (!$order) {
-        return;
-    }
-
-    $coupon_codes = $order->get_coupon_codes();
-    if (empty($coupon_codes)) {
-        return;
-    }
-
-    // Every identity this shopper may have been validated under.
-    $identities = array_filter(array_unique(array(
-        Wolve_Loyalty_Auth::get_current_user_email(),
-        Wolve_Loyalty_Auth::get_current_user_phone_number(),
-        $order->get_billing_email(),
-    )));
-
-    foreach ($coupon_codes as $coupon_code) {
-        $coupon_id = wc_get_coupon_id_by_code($coupon_code);
-        if (!$coupon_id) {
-            continue;
-        }
-
-        foreach ($identities as $identity) {
-            delete_transient('wolve_loyalty_cv_' . md5($identity . '|' . strval($coupon_id)));
-        }
-    }
-}
-add_action('woocommerce_thankyou', 'wolve_loyalty_clear_coupon_entitlement_cache', 10);
 
 ?>

@@ -168,7 +168,9 @@ function wolve_loyalty_display_benefits()
     <div class="wolve-loyalty-tier-card">
         <div class="wolve-loyalty-tier-title"><?php echo esc_html( $tier['title'] ); ?></div>
         <div class="wolve-loyalty-tier-points notranslate" translate="no"><?php echo esc_html( $points_label ) . ': ' . esc_html( $formatted_points ); ?></div>
-        <div class="wolve-loyalty-tier-next-level"><?php echo esc_html( $next_tier_label ) . ': ' . esc_html( $tier['currentTierName'] ); ?></div>
+        <?php if ($points_to_next > 0 && !empty($tier['nextTierName'])): // no next tier at the top ("Highest tier reached") ?>
+        <div class="wolve-loyalty-tier-next-level"><?php echo esc_html( $next_tier_label ) . ': ' . esc_html( $tier['nextTierName'] ); ?></div>
+        <?php endif; ?>
         <?php if ($points_to_next > 0): ?>
         <div class="wolve-loyalty-tier-remaining"><?php echo esc_html( $formatted_points_remaining ); ?></div>
         <?php endif; ?>

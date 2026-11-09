@@ -161,10 +161,30 @@ class Wolve_Loyalty_PlatformAPI
         }
     }
 
+    /**
+     * Whether a loyalty-rewards response belongs to a member. The API only
+     * includes `tier` when it found the member ({} when the company has no
+     * tiered program); a miss returns cashpoints, coupons and stampCards only.
+     */
+    public static function is_member_response($rewards)
+    {
+        return is_array($rewards) && array_key_exists('tier', $rewards);
+    }
+
+    public static function has_rewards($rewards)
+    {
+        return is_array($rewards) && (!empty($rewards['cashpoints']) || !empty($rewards['coupons']));
+    }
+
     public function get_loyalty_rewards()
     {
         $email = Wolve_Loyalty_Auth::get_current_user_email();
         $phone_number = Wolve_Loyalty_Auth::get_current_user_phone_number();
+
+        // Member found by email with nothing to redeem yet (e.g. a tier-only
+        // program). The phone lookup may still offer rewards as before; if it
+        // does not, this is the answer instead of "not a member".
+        $email_member = null;
 
         // Try email first (primary identifier)
         if (!empty($email)) {
@@ -182,11 +202,16 @@ class Wolve_Loyalty_PlatformAPI
 
                 if ($response_code == 200) {
                     $result = json_decode($response_body, true);
-                    if (!empty($result) && (!empty($result['cashpoints']) || !empty($result['coupons']))) {
+                    if (self::has_rewards($result)) {
                         error_log('Wolve: Email lookup successful');
                         return $result;
                     }
-                    error_log('Wolve: Email lookup returned empty rewards, trying phone fallback');
+                    if (self::is_member_response($result)) {
+                        $email_member = $result;
+                        error_log('Wolve: Email lookup found member without rewards, trying phone fallback');
+                    } else {
+                        error_log('Wolve: Email lookup returned empty rewards, trying phone fallback');
+                    }
                 } else {
                     error_log('Wolve: Email lookup failed with status ' . $response_code . ', trying phone fallback');
                 }
@@ -217,14 +242,27 @@ class Wolve_Loyalty_PlatformAPI
                 $response_body = wp_remote_retrieve_body($response);
 
                 if ($response_code == 200) {
+                    $result = json_decode($response_body, true);
+                    // Keep the email member only when the phone lookup found
+                    // nobody. A phone member (even one with nothing to redeem)
+                    // may be a different member with its own tier progress or
+                    // stamp cards, so it wins, as it did before.
+                    if ($email_member !== null && !self::has_rewards($result) && !self::is_member_response($result)) {
+                        error_log('Wolve: Phone lookup found no member, using email member');
+                        return $email_member;
+                    }
                     error_log('Wolve: Phone lookup successful');
-                    return json_decode($response_body, true);
+                    return $result;
                 } else {
                     error_log('Wolve: Phone lookup failed with status ' . $response_code . ' Body: ' . $response_body);
                 }
             } else {
                 error_log('Wolve: Phone lookup error: ' . $response->get_error_message());
             }
+        }
+
+        if ($email_member !== null) {
+            return $email_member;
         }
 
         error_log('Wolve: No rewards found with email or phone');
@@ -332,6 +370,9 @@ class Wolve_Loyalty_PlatformAPI
      */
     public function validate_coupon_entitlement($external_coupon_id, $email = '', $phone_number = '')
     {
+        // The platform endpoint is GET-only, so the identifiers travel in the
+        // query string – same contract as the existing member endpoints
+        // (e.g. GET /company/member?phoneNumber=...). Never log $api_url.
         $query = 'externalCouponId=' . rawurlencode(strval($external_coupon_id));
 
         if (!empty($email)) {

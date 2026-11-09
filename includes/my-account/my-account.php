@@ -42,8 +42,9 @@ class Wolve_Loyalty_My_Account {
     $api    = new Wolve_Loyalty_PlatformAPI();
     $rewards = $api->get_loyalty_rewards( $phone );
 
-    // 4) Render structure validation
-    if ( empty( $rewards ) || ( empty( $rewards['cashpoints'] ) && empty( $rewards['coupons'] ) ) ) {
+    // 4) Render structure validation. A member with nothing to redeem yet
+    // (no cashpoints program, no active coupon) still gets the member card.
+    if ( ! Wolve_Loyalty_PlatformAPI::has_rewards( $rewards ) && ! Wolve_Loyalty_PlatformAPI::is_member_response( $rewards ) ) {
         return '<p>' . esc_html__('Bli med i kundeklubben for å få fordeler.', 'wolve-loyalty') . '</p>';
     }
 
@@ -123,8 +124,32 @@ class Wolve_Loyalty_My_Account {
         }
     }
 
-    // Always show cashpoints balance
-    $html .= '<div class="wolve-member-points">' . esc_html( $points_label ) . ': ' . esc_html( number_format( $total_cashpoints ) ) . '</div>';
+    // Points line. Cashpoints (spendable balance) and tier points (progress
+    // toward the next tier) are different things and are never mixed:
+    // - member has cashpoints entries: show the balance, as before;
+    // - no cashpoints (e.g. a tier-only program) but tier progress: show the
+    //   progress as "current / total", the same format as the checkout box,
+    //   instead of a misleading balance of 0.
+    if ( empty( $cashpoints ) && isset( $rewards['tier']['points'] ) ) {
+        $tier_current = intval( $rewards['tier']['points'] );
+        $tier_left    = isset( $rewards['tier']['pointsUntilNextTier'] ) ? intval( $rewards['tier']['pointsUntilNextTier'] ) : 0;
+        if ( $tier_left > 0 ) {
+            $points_format = get_option( 'wolve_loyalty_tier_points_format', '' );
+            if ( empty( $points_format ) ) {
+                $points_format = Wolve_Loyalty_Text_Defaults::get_default( 'wolve_loyalty_tier_points_format' );
+            }
+            $points_value = str_replace(
+                array( '{current}', '{total}' ),
+                array( number_format( $tier_current ), number_format( $tier_current + $tier_left ) ),
+                $points_format
+            );
+        } else {
+            $points_value = number_format( $tier_current ); // top tier: nothing left to reach
+        }
+        $html .= '<div class="wolve-member-points">' . esc_html( $points_label ) . ': ' . esc_html( $points_value ) . '</div>';
+    } else {
+        $html .= '<div class="wolve-member-points">' . esc_html( $points_label ) . ': ' . esc_html( number_format( $total_cashpoints ) ) . '</div>';
+    }
 
     // Check if we have tier data for progress bar
     if ( ! empty( $rewards['tier'] ) ) {
@@ -139,16 +164,17 @@ class Wolve_Loyalty_My_Account {
             $progress_percentage = 2;
         }
 
-        $current_tier_name = isset( $tier['currentTierName'] ) ? $tier['currentTierName'] : '';
         $next_tier_name = isset( $tier['nextTierName'] ) ? $tier['nextTierName'] : '';
 
-        // Current tier info
-        if ( ! empty( $current_tier_name ) ) {
+        // Next tier. Only when there is one: at the top tier the API sends
+        // "Highest tier reached" with 0 points left. Below the lowest tier
+        // currentTierName is null but the lowest tier is still the next one.
+        if ( $points_to_next > 0 && ! empty( $next_tier_name ) ) {
             $next_tier_label = get_option('wolve_loyalty_tier_next_label', '');
             if ( empty( $next_tier_label ) ) {
                 $next_tier_label = Wolve_Loyalty_Text_Defaults::get_default( 'wolve_loyalty_tier_next_label' );
             }
-            $html .= '<div class="wolve-member-next-tier">' . esc_html( $next_tier_label ) . ': ' . esc_html( $current_tier_name ) . '</div>';
+            $html .= '<div class="wolve-member-next-tier">' . esc_html( $next_tier_label ) . ': ' . esc_html( $next_tier_name ) . '</div>';
         }
 
         // Points remaining
