@@ -24,7 +24,190 @@ class Wolve_Loyalty_PlatformAPI
     {
         $this->api_key = wolve_loyalty_fetch_stored_api_key();
         $this->company_id = get_option('wolve_loyalty_company_id');
-        $this->base_url = 'https://api.wolve.ai/api/v1'; //PRODUCTION BRANCH  
+        $this->base_url = 'https://api.wolve.ai/api/v1'; //PRODUCTION BRANCH
+    }
+
+    // ── Auth guard ──────────────────────────────────────────────────────
+    // Every request goes through request(). It never calls the API without
+    // a saved key, and after the key is rejected repeatedly (see
+    // is_key_rejected) it pauses read calls (page-view
+    // lookups) and retries them rarely. Writes (receipts, member creation)
+    // are always sent: they are few and cannot be recovered if skipped.
+
+    const AUTH_STATE_OPTION = 'wolve_loyalty_auth_state';
+    const AUTH_FAIL_THRESHOLD = 3;   // consecutive rejections before reads pause
+    const AUTH_PROBE_LOCK = 300;     // seconds one retry holds off the others
+    const SKIPPED_ERROR_CODE = 'wolve_loyalty_request_skipped';
+
+    /**
+     * Seconds to wait before the next retry, by back-off level:
+     * 15 minutes, 1 hour, 6 hours, then every 24 hours.
+     */
+    private static function auth_retry_delay($level)
+    {
+        $delays = [15 * MINUTE_IN_SECONDS, HOUR_IN_SECONDS, 6 * HOUR_IN_SECONDS, DAY_IN_SECONDS];
+        $level = max(0, min((int) $level, count($delays) - 1));
+        return $delays[$level];
+    }
+
+    /**
+     * Stored auth state for the given key, or null when there is none.
+     * State recorded for a different key is ignored, so a new key always
+     * starts clean.
+     */
+    private static function get_auth_state($api_key)
+    {
+        $state = get_option(self::AUTH_STATE_OPTION);
+        if (!is_array($state) || !isset($state['key_hash'], $state['fails'])) {
+            return null;
+        }
+        if ($state['key_hash'] !== md5((string) $api_key)) {
+            return null;
+        }
+        return $state;
+    }
+
+    public static function clear_auth_state()
+    {
+        delete_option(self::AUTH_STATE_OPTION);
+    }
+
+    /**
+     * Whether the saved API key has been rejected often enough that read
+     * calls are paused. Used for the admin notice.
+     */
+    public static function is_auth_blocked()
+    {
+        $api_key = wolve_loyalty_fetch_stored_api_key();
+        if (empty($api_key)) {
+            return false;
+        }
+        $state = self::get_auth_state($api_key);
+        return $state !== null && (int) $state['fails'] >= self::AUTH_FAIL_THRESHOLD;
+    }
+
+    /**
+     * Whether a call would be skipped right now. Has no side effects, so
+     * methods can use it to return early (and quietly) before building a
+     * request. request() makes the final decision.
+     */
+    private function should_skip($is_write = false)
+    {
+        if (empty($this->api_key)) {
+            return true;
+        }
+        if ($is_write) {
+            return false;
+        }
+        $state = self::get_auth_state($this->api_key);
+        if ($state === null || (int) $state['fails'] < self::AUTH_FAIL_THRESHOLD) {
+            return false;
+        }
+        return time() < (int) $state['retry_at'];
+    }
+
+    private static function is_skipped($response)
+    {
+        return is_wp_error($response) && $response->get_error_code() === self::SKIPPED_ERROR_CODE;
+    }
+
+    /**
+     * Send a request to the Wolve API. $args are passed to wp_remote_get /
+     * wp_remote_post unchanged.
+     *
+     * @return array|WP_Error The HTTP response, or a WP_Error with code
+     *                        SKIPPED_ERROR_CODE when the call was not made.
+     */
+    private function request($method, $url, $args, $is_write = false)
+    {
+        if ($this->should_skip($is_write)) {
+            return new WP_Error(self::SKIPPED_ERROR_CODE, 'Wolve API call skipped: no valid API key.');
+        }
+
+        // A paused read that gets this far is the retry. Push the retry time
+        // forward first so concurrent page views do not all retry at once.
+        $is_probe = false;
+        if (!$is_write) {
+            $state = self::get_auth_state($this->api_key);
+            if ($state !== null && (int) $state['fails'] >= self::AUTH_FAIL_THRESHOLD) {
+                $is_probe = true;
+                $state['retry_at'] = time() + self::AUTH_PROBE_LOCK;
+                update_option(self::AUTH_STATE_OPTION, $state, true);
+            }
+        }
+
+        $response = ($method === 'POST') ? wp_remote_post($url, $args) : wp_remote_get($url, $args);
+
+        if (!is_wp_error($response)) {
+            $this->record_auth_result($response, $is_probe);
+        }
+
+        return $response;
+    }
+
+    /**
+     * Whether the API refused the request because of the key itself: 401
+     * (key header missing) or 403 with the message "apiKey is invalid"
+     * (key not recognised). Any other 403 is about the request, not the key.
+     */
+    private static function is_key_rejected($response)
+    {
+        if (is_wp_error($response)) {
+            return false;
+        }
+        $response_code = (int) wp_remote_retrieve_response_code($response);
+        if ($response_code === 401) {
+            return true;
+        }
+        if ($response_code !== 403) {
+            return false;
+        }
+        $body = json_decode(wp_remote_retrieve_body($response), true);
+        return is_array($body) && isset($body['message']) && $body['message'] === 'apiKey is invalid';
+    }
+
+    /**
+     * Update the auth state from a response. Network errors never get
+     * here, so an outage does not change the state.
+     */
+    private function record_auth_result($response, $is_probe)
+    {
+        $state = self::get_auth_state($this->api_key);
+        $response_code = (int) wp_remote_retrieve_response_code($response);
+
+        if (!self::is_key_rejected($response)) {
+            // Other 403s, 429 and 5xx say nothing about whether the key is
+            // valid. Anything else means the key was accepted.
+            $key_accepted = $response_code < 500 && $response_code !== 403 && $response_code !== 429;
+            if ($key_accepted && get_option(self::AUTH_STATE_OPTION) !== false) {
+                self::clear_auth_state();
+            }
+            return;
+        }
+
+        if ($state === null) {
+            $state = ['key_hash' => md5((string) $this->api_key), 'fails' => 0, 'level' => 0, 'retry_at' => 0];
+        }
+
+        $was_blocked = (int) $state['fails'] >= self::AUTH_FAIL_THRESHOLD;
+
+        if (!$was_blocked) {
+            $state['fails'] = (int) $state['fails'] + 1;
+            if ($state['fails'] >= self::AUTH_FAIL_THRESHOLD) {
+                $state['level'] = 0;
+                $state['retry_at'] = time() + self::auth_retry_delay(0);
+                error_log('Wolve: API key rejected ' . self::AUTH_FAIL_THRESHOLD . ' times in a row. Pausing loyalty lookups until a valid key is saved.');
+            }
+        } elseif ($is_probe) {
+            // The retry was rejected too: wait longer before the next one.
+            $state['level'] = (int) $state['level'] + 1;
+            $state['retry_at'] = time() + self::auth_retry_delay($state['level']);
+        } else {
+            // A write was rejected while reads are already paused.
+            return;
+        }
+
+        update_option(self::AUTH_STATE_OPTION, $state, true);
     }
 
     public function create_member($member_data)
@@ -78,7 +261,7 @@ class Wolve_Loyalty_PlatformAPI
 
 
         // Send the request
-        $response = wp_remote_post($api_url, [
+        $response = $this->request('POST', $api_url, [
             'method' => 'POST',
             'headers' => [
                 'Content-Type' => 'application/json; charset=utf-8',
@@ -87,7 +270,7 @@ class Wolve_Loyalty_PlatformAPI
             'body' => wp_json_encode($data),
             'data_format' => 'body',
             'timeout' => 15,
-        ]);
+        ], true);
 
         // Log the API response
         if (is_wp_error($response)) {
@@ -111,7 +294,7 @@ class Wolve_Loyalty_PlatformAPI
 
         // Log the data before sending the request
 
-        $response = wp_remote_post($api_url, [
+        $response = $this->request('POST', $api_url, [
             'method' => 'POST',
             'headers' => [
                 'Content-Type' => 'application/json; charset=utf-8',
@@ -120,7 +303,11 @@ class Wolve_Loyalty_PlatformAPI
             'body' => wp_json_encode($data),
             'data_format' => 'body',
             'timeout' => 15,
-        ]);
+        ], true);
+
+        if (self::is_skipped($response)) {
+            return;
+        }
 
         // Log the response from the API
         if (is_wp_error($response)) {
@@ -136,7 +323,7 @@ class Wolve_Loyalty_PlatformAPI
 
         // Log the data before sending the request
 
-        $response = wp_remote_post($api_url, [
+        $response = $this->request('POST', $api_url, [
             'method' => 'POST',
             'headers' => [
                 'Content-Type' => 'application/json; charset=utf-8',
@@ -145,7 +332,11 @@ class Wolve_Loyalty_PlatformAPI
             'body' => wp_json_encode($data),
             'data_format' => 'body',
             'timeout' => 15,
-        ]);
+        ], true);
+
+        if (self::is_skipped($response)) {
+            return false;
+        }
 
         // Log the response from the API
         if (is_wp_error($response)) {
@@ -178,6 +369,10 @@ class Wolve_Loyalty_PlatformAPI
 
     public function get_loyalty_rewards()
     {
+        if ($this->should_skip()) {
+            return [];
+        }
+
         $email = Wolve_Loyalty_Auth::get_current_user_email();
         $phone_number = Wolve_Loyalty_Auth::get_current_user_phone_number();
 
@@ -191,14 +386,24 @@ class Wolve_Loyalty_PlatformAPI
             $api_url = $this->base_url . '/company/member/loyalty-rewards?email=' . rawurlencode($email);
             error_log('Wolve: Trying email lookup: ' . $email);
 
-            $response = wp_remote_get($api_url, [
+            $response = $this->request('GET', $api_url, [
                 'headers' => ['key' => $this->api_key],
                 'timeout' => 15,
             ]);
 
+            if (self::is_skipped($response)) {
+                return [];
+            }
+
             if (!is_wp_error($response)) {
                 $response_code = wp_remote_retrieve_response_code($response);
                 $response_body = wp_remote_retrieve_body($response);
+
+                // A rejected key will be rejected for the phone lookup too.
+                if (self::is_key_rejected($response)) {
+                    error_log('Wolve: Email lookup failed with status ' . $response_code . ', API key rejected');
+                    return [];
+                }
 
                 if ($response_code == 200) {
                     $result = json_decode($response_body, true);
@@ -232,10 +437,14 @@ class Wolve_Loyalty_PlatformAPI
             $api_url = $this->base_url . '/company/member/loyalty-rewards?phoneNumber=' . $encoded_phone;
             error_log('Wolve: Trying phone lookup: ' . $phone_number);
 
-            $response = wp_remote_get($api_url, [
+            $response = $this->request('GET', $api_url, [
                 'headers' => ['key' => $this->api_key],
                 'timeout' => 15,
             ]);
+
+            if (self::is_skipped($response)) {
+                return $email_member !== null ? $email_member : [];
+            }
 
             if (!is_wp_error($response)) {
                 $response_code = wp_remote_retrieve_response_code($response);
@@ -273,12 +482,16 @@ class Wolve_Loyalty_PlatformAPI
         // Endpoint URL for fetching loyalty programs
         $api_url = $this->base_url . '/company/loyalty-programs';
 
-        $response = wp_remote_get($api_url, [
+        $response = $this->request('GET', $api_url, [
             'headers' => [
                 'key' => $this->api_key,
             ],
             'timeout' => 15,
         ]);
+
+        if (self::is_skipped($response)) {
+            return [];
+        }
 
         if (is_wp_error($response)) {
             error_log('Error fetching loyalty programs: ' . $response->get_error_message());
@@ -313,7 +526,7 @@ class Wolve_Loyalty_PlatformAPI
         }
 
         // Send the POST request
-        $response = wp_remote_post($api_url, [
+        $response = $this->request('POST', $api_url, [
             'method' => 'POST',
             'headers' => [
                 'Content-Type' => 'application/json; charset=utf-8',
@@ -322,7 +535,11 @@ class Wolve_Loyalty_PlatformAPI
             'body' => wp_json_encode($data),
             'data_format' => 'body',
             'timeout' => 480  // 8 minutes for Vipps user interaction
-        ]);
+        ], true);
+
+        if (self::is_skipped($response)) {
+            return false;
+        }
 
         // Check for errors
         if (is_wp_error($response)) {
@@ -370,6 +587,10 @@ class Wolve_Loyalty_PlatformAPI
      */
     public function validate_coupon_entitlement($external_coupon_id, $email = '', $phone_number = '')
     {
+        if ($this->should_skip()) {
+            return null;
+        }
+
         // The platform endpoint is GET-only, so the identifiers travel in the
         // query string – same contract as the existing member endpoints
         // (e.g. GET /company/member?phoneNumber=...). Never log $api_url.
@@ -391,12 +612,16 @@ class Wolve_Loyalty_PlatformAPI
         // Log the call – coupon id only, no email/phone in logs.
         error_log('Wolve: coupon-validate check for coupon ' . strval($external_coupon_id));
 
-        $response = wp_remote_get($api_url, [
+        $response = $this->request('GET', $api_url, [
             'headers' => ['key' => $this->api_key],
             // Shorter than the 15s used elsewhere – this runs during
             // cart/checkout recalculation and must never hold up the shopper.
             'timeout' => 5,
         ]);
+
+        if (self::is_skipped($response)) {
+            return null;
+        }
 
         if (is_wp_error($response)) {
             error_log('Wolve: coupon-validate request error: ' . $response->get_error_message());
@@ -430,6 +655,10 @@ class Wolve_Loyalty_PlatformAPI
             return false;
         }
 
+        if ($this->should_skip()) {
+            return false;
+        }
+
         // Ensure phone number is properly URL encoded
         if (!preg_match('/^%2b/i', $phone_number)) {
             $phone_number = rawurlencode($phone_number);
@@ -444,12 +673,16 @@ class Wolve_Loyalty_PlatformAPI
         error_log('Checking if member exists with phone: ' . $phone_number);
 
         // Send the GET request
-        $response = wp_remote_get($api_url, [
+        $response = $this->request('GET', $api_url, [
             'headers' => [
                 'key' => $this->api_key
             ],
             'timeout' => 15,
         ]);
+
+        if (self::is_skipped($response)) {
+            return false;
+        }
 
         // Check for errors
         if (is_wp_error($response)) {

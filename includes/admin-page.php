@@ -47,6 +47,31 @@ function wolve_loyalty_menu()
 }
 
 /**
+ * Tell admins when Wolve has rejected the saved API key and loyalty lookups
+ * are paused (see the auth guard in Wolve_Loyalty_PlatformAPI).
+ */
+add_action('admin_notices', 'wolve_loyalty_invalid_api_key_notice');
+
+function wolve_loyalty_invalid_api_key_notice()
+{
+    if (!current_user_can('manage_options')) {
+        return;
+    }
+    if (!class_exists('Wolve_Loyalty_PlatformAPI') || !Wolve_Loyalty_PlatformAPI::is_auth_blocked()) {
+        return;
+    }
+    ?>
+    <div class="notice notice-error">
+        <p>
+            <strong><?php esc_html_e('Wolve Loyalty:', 'wolve-loyalty'); ?></strong>
+            <?php esc_html_e('your API key was rejected by Wolve. Loyalty features are paused.', 'wolve-loyalty'); ?>
+            <a href="<?php echo esc_url(admin_url('admin.php?page=wolve-loyalty')); ?>"><?php esc_html_e('Enter a valid key in the plugin settings.', 'wolve-loyalty'); ?></a>
+        </p>
+    </div>
+    <?php
+}
+
+/**
  * Display the Wolve Loyalty settings page
  */
 function wolve_loyalty_settings_page()
@@ -2852,6 +2877,11 @@ function wolve_loyalty_process_saved_settings($option_name, $old_value, $value)
     if ($option_name === 'wolve_loyalty_api_key' || $option_name === 'wolve_loyalty_company_id') {
         // Log the updated value
         error_log("Wolve Loyalty Plugin - $option_name updated to: $value");
+
+        // A new key gets a fresh start: forget that the old one was rejected.
+        if ($option_name === 'wolve_loyalty_api_key' && class_exists('Wolve_Loyalty_PlatformAPI')) {
+            Wolve_Loyalty_PlatformAPI::clear_auth_state();
+        }
 
         // Initialize the Wolveloyalty class and set the values
         if (class_exists('Wolveloyalty')) {
