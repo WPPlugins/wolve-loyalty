@@ -40,6 +40,7 @@ class Wolve_Loyalty_MyAccount_Endpoint {
 
         // Core hooks
         add_action( 'init', array( $this, 'register_endpoint' ) );
+        add_action( 'init', array( $this, 'maybe_flush_rewrite_rules' ), 999 );
         add_filter( 'woocommerce_account_menu_items', array( $this, 'add_menu_item' ), 10, 1 );
         add_action( 'woocommerce_account_' . $this->endpoint_slug . '_endpoint', array( $this, 'render_endpoint_content' ) );
 
@@ -83,6 +84,41 @@ class Wolve_Loyalty_MyAccount_Endpoint {
     public function register_endpoint() {
         // EP_ROOT | EP_PAGES makes the endpoint work on both root and page contexts
         add_rewrite_endpoint( $this->endpoint_slug, EP_ROOT | EP_PAGES );
+    }
+
+    /**
+     * Flush rewrite rules if the stored rules don't contain our endpoint.
+     *
+     * Replaces the manual "Settings → Permalinks → Save Changes" step. Runs late
+     * on init so every plugin has registered its rules before a flush. Throttled
+     * by a per-slug transient so a site that keeps losing the rule (another plugin
+     * overwriting them) can't flush on every request.
+     */
+    public function maybe_flush_rewrite_rules() {
+        // Endpoints are not used with plain permalinks, so there's nothing to fix.
+        if ( ! get_option( 'permalink_structure' ) ) {
+            return;
+        }
+
+        $rules = get_option( 'rewrite_rules' );
+        if ( is_array( $rules ) ) {
+            $needle = $this->endpoint_slug . '=';
+            foreach ( $rules as $query ) {
+                if ( is_string( $query ) && strpos( $query, $needle ) !== false ) {
+                    return; // Endpoint already present.
+                }
+            }
+        }
+
+        // Keyed by slug so a renamed endpoint isn't blocked by an earlier repair.
+        $throttle_key = 'wolve_loyalty_endpoint_flushed_' . md5( $this->endpoint_slug );
+        if ( get_transient( $throttle_key ) ) {
+            return;
+        }
+        set_transient( $throttle_key, 1, HOUR_IN_SECONDS );
+
+        error_log( 'Wolve-loyalty - My Account endpoint missing from rewrite rules, flushing.' );
+        flush_rewrite_rules( false );
     }
 
     /**
@@ -179,7 +215,8 @@ new Wolve_Loyalty_MyAccount_Endpoint();
  *
  * TROUBLESHOOTING
  * ---------------
- * - If endpoint returns 404: Go to Settings → Permalinks → Save Changes
+ * - If endpoint returns 404: rules are flushed automatically (at most once an hour)
+ *   when the endpoint is missing; Settings → Permalinks → Save Changes also works
  * - If menu item doesn't appear: Check that WooCommerce is active
  * - If shortcode doesn't render: Ensure the [wolve_loyalty_profile] shortcode exists
  *

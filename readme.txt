@@ -4,7 +4,7 @@ Tags: loyalty, customer engagement, retention, points, woocommerce
 Requires at least: 6.0
 Requires PHP: 7.4
 Tested up to: 7.1.4
-Stable tag: 1.5.8
+Stable tag: 1.5.9
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -52,6 +52,9 @@ Yes, Wolve Loyalty fully integrates with WooCommerce for seamless rewards distri
 6. **Support** - Fast, live support available 24/7 across time zones. Get help with onboarding, best-practice playbooks, and optimization whenever you need it.
 
 == Changelog ==
+
+= 1.5.9 =
+- Fixed: the loyalty tab in My Account no longer shows "page not found" until permalinks are re-saved. The plugin now repairs its own link rules.
 
 = 1.5.8 =
 - Fixed: the plugin no longer calls Wolve when no API key is saved

@@ -635,9 +635,6 @@ function wolve_loyalty_settings_page()
                             </label>
                             <p class="description">
                                 <?php esc_html_e('When enabled, customers will see a loyalty tab in their My Account sidebar (next to Dashboard, Orders, etc.) that displays their loyalty profile. If disabled, you can use the [wolve_loyalty_profile] shortcode to display the profile on any page.', 'wolve-loyalty'); ?>
-                                <br>
-                                <strong><?php esc_html_e('Note:', 'wolve-loyalty'); ?></strong>
-                                <?php esc_html_e('After enabling or disabling this option, go to Settings → Permalinks and click "Save Changes" to refresh rewrite rules.', 'wolve-loyalty'); ?>
                             </p>
                         </td>
                     </tr>
